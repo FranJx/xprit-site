@@ -10,7 +10,7 @@ export function Encabezado({ color = '#111214' }: { color?: string }) {
       <nav aria-label="Principal">
         <Link href="/quien-somos">Equipo</Link>
         <Link href="/tienda">Tienda</Link>
-        <Link href="/simulador">Simulador</Link>
+        <Link href="/cursos">Cursos</Link>
         <Link href="/contacto">Contacto</Link>
       </nav>
     </header>

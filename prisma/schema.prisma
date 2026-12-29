@@ -87,9 +87,12 @@ model PanelUsuario {
   usuario      String        @unique // siempre en minúsculas
   nombre       String
   clave        String // scrypt: sal y resumen, nunca la contraseña
-  rol          String        @default("miembro") // admin, miembro
+  rol          String        @default("miembro") // admin, miembro (equipo), alumno (cursos y simuladores)
   activo       Boolean       @default(true)
   cambiarClave Boolean       @default(false)
+  simuladores  String[]      @default([]) // los que puede abrir un alumno
+  pendiente    Boolean       @default(false) // se registró y falta habilitarlo
+  contacto     String        @default("")
   creado       DateTime      @default(now())
   sesiones     PanelSesion[]
   aCargo       PanelIdea[]   @relation("responsable")
@@ -123,4 +126,32 @@ model PanelIdea {
 
   @@index([responsableId])
   @@index([autorId])
+}
+
+model PanelCurso {
+  id         String      @id @default(cuid())
+  slug       String      @unique
+  titulo     String
+  resumen    String      @default("")
+  robot      String      @default("")
+  materiales String      @default("") // uno por renglón
+  simulador  String      @default("") // slug de lib/simuladores.ts, o vacío
+  acceso     String      @default("cuentas") // cuentas, publico
+  publicado  Boolean     @default(false)
+  portada    String      @default("") // id de PanelFoto
+  pasos      Json        @default("[]") // lista de Paso (lib/cursos-datos.ts)
+  creado     DateTime    @default(now())
+  cambiado   DateTime    @updatedAt
+  fotos      PanelFoto[]
+}
+
+model PanelFoto {
+  id      String     @id @default(cuid())
+  cursoId String
+  curso   PanelCurso @relation(fields: [cursoId], references: [id], onDelete: Cascade)
+  tipo    String
+  datos   Bytes
+  creada  DateTime   @default(now())
+
+  @@index([cursoId])
 }

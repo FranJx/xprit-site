@@ -1,6 +1,17 @@
 // Tipos y listas del panel que comparten el navegador y el servidor.
-export type Usuario = { id: string; usuario: string; nombre: string; admin: boolean; activo: boolean; cambiarClave: boolean }
+export type Usuario = { id: string; usuario: string; nombre: string; rol: string; admin: boolean; activo: boolean; cambiarClave: boolean; simuladores: string[]; pendiente: boolean }
+/** Quien entró. `pendientes` son los registros sin habilitar, solo para administradores. */
+export type Yo = Usuario & { pendientes: number }
+export type UsuarioAdmin = Usuario & { contacto: string }
 
+/** El equipo abre todos los simuladores; un alumno, los que le habilitaron. */
+export const puedeSimular = (u: { rol: string; simuladores: string[] }, slug: string) => u.rol !== 'alumno' || u.simuladores.includes(slug)
+
+export const ROLES = [
+  { id: 'alumno', nombre: 'Alumno' },
+  { id: 'miembro', nombre: 'Miembro del equipo' },
+  { id: 'admin', nombre: 'Administrador' },
+]
 export const ESTADOS = [
   { id: 'idea', nombre: 'Ideas', color: '#5a5e63' },
   { id: 'preparando', nombre: 'Preparando', color: '#111214' },

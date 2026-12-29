@@ -31,12 +31,12 @@ export async function leerIdea(b: Record<string, unknown>) {
   if ('fecha' in b) {
     const f = texto(b.fecha, 10)
     const dia = f ? new Date(`${f}T00:00:00Z`) : null
-    if (dia && (!/^20\d\d-\d\d-\d\d$/.test(f) || isNaN(+dia))) throw new Aviso(400, 'Esa fecha no es válida.')
+    if (dia && (isNaN(+dia) || !f.startsWith('20') || dia.toISOString().slice(0, 10) !== f)) throw new Aviso(400, 'Esa fecha no es válida.')
     d.fecha = dia
   }
   if ('responsableId' in b) {
     const id = texto(b.responsableId, 40)
-    if (id && !(await prisma.panelUsuario.findUnique({ where: { id } }))) throw new Aviso(400, 'Esa persona no está en el panel.')
+    if (id && !(await prisma.panelUsuario.findFirst({ where: { id, rol: { not: 'alumno' } } }))) throw new Aviso(400, 'Esa persona no está en el panel.')
     d.responsableId = id || null
   }
   return d

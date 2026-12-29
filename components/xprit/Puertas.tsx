@@ -7,7 +7,7 @@ type Puerta = { id: string; titulo: string; texto: string; fondo: string; tinta:
 const PUERTAS: Puerta[] = [
   { id: 'equipo', titulo: 'Equipo', texto: 'Franco Aguirre Elizalde, Marcelo Benítez y sus alumnos. Robots propios y torneos en Argentina, Rumania, Panamá y Singapur.', fondo: '#24272b', tinta: '#fff', dibujo: null, foto: '/fotos/equipo/espaldas.webp', boton: 'Conocer el equipo', ruta: '/quien-somos' },
   { id: 'tienda', titulo: 'Tienda', texto: 'Placas, kits, ruedas, gomas y robots armados.', fondo: '#e8171f', tinta: '#fff', dibujo: <Placa />, boton: 'Ver la tienda', ruta: '/tienda', claseBoton: 'dos' },
-  { id: 'simulador', titulo: 'Simulador', texto: 'Seguidor de línea, robotracer, micromouse y WRO, en el navegador.', fondo: '#fff', tinta: '#111214', dibujo: <Pista />, boton: 'Abrir el simulador', ruta: '/simulador' },
+  { id: 'cursos', titulo: 'Cursos', texto: 'Seguidor de línea, laberinto y WRO, con simuladores propios para practicar.', fondo: '#fff', tinta: '#111214', dibujo: <Pista />, boton: 'Ver los cursos', ruta: '/cursos' },
 ]
 
 export default function Puertas() {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { enlaceMensaje } from '../../lib/mensaje'
 import type { Contacto } from '../../lib/tienda'
 
 type Linea = { id: string; nombre: string; cantidad: number }
@@ -61,10 +62,7 @@ export function Pedido({ contacto }: { contacto: Contacto }) {
     ...pedido.map((l) => `- ${l.cantidad} x ${l.nombre}`),
     ...(nota.trim() ? ['', nota.trim()] : []),
   ].join('\n')
-  const porWhatsapp = contacto.whatsapp.replace(/\D/g, '')
-  const destino = porWhatsapp
-    ? `https://wa.me/${porWhatsapp}?text=${encodeURIComponent(texto)}`
-    : `mailto:${contacto.correo}?subject=${encodeURIComponent('Pedido desde la tienda')}&body=${encodeURIComponent(texto.replace(/\n/g, '\r\n'))}`
+  const { whatsapp: porWhatsapp, href: destino } = enlaceMensaje(contacto, 'Pedido desde la tienda', texto)
   const copiar = async () => {
     try { await navigator.clipboard.writeText(texto); setCopia('Copiado') } catch { setCopia('No se pudo copiar') }
   }

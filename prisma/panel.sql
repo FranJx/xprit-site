@@ -40,3 +40,37 @@ CREATE TABLE IF NOT EXISTS "PanelIdea" (
 );
 CREATE INDEX IF NOT EXISTS "PanelIdea_responsableId_idx" ON "PanelIdea"("responsableId");
 CREATE INDEX IF NOT EXISTS "PanelIdea_autorId_idx" ON "PanelIdea"("autorId");
+
+-- Cuentas de alumnos: qué simuladores puede abrir cada uno y los registros que esperan ser habilitados.
+ALTER TABLE "PanelUsuario" ADD COLUMN IF NOT EXISTS "simuladores" TEXT[] DEFAULT ARRAY[]::TEXT[];
+ALTER TABLE "PanelUsuario" ADD COLUMN IF NOT EXISTS "pendiente" BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE "PanelUsuario" ADD COLUMN IF NOT EXISTS "contacto" TEXT NOT NULL DEFAULT '';
+
+CREATE TABLE IF NOT EXISTS "PanelCurso" (
+  "id" TEXT NOT NULL,
+  "slug" TEXT NOT NULL,
+  "titulo" TEXT NOT NULL,
+  "resumen" TEXT NOT NULL DEFAULT '',
+  "robot" TEXT NOT NULL DEFAULT '',
+  "materiales" TEXT NOT NULL DEFAULT '',
+  "simulador" TEXT NOT NULL DEFAULT '',
+  "acceso" TEXT NOT NULL DEFAULT 'cuentas',
+  "publicado" BOOLEAN NOT NULL DEFAULT false,
+  "portada" TEXT NOT NULL DEFAULT '',
+  "pasos" JSONB NOT NULL DEFAULT '[]',
+  "creado" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "cambiado" TIMESTAMP(3) NOT NULL,
+  CONSTRAINT "PanelCurso_pkey" PRIMARY KEY ("id")
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "PanelCurso_slug_key" ON "PanelCurso"("slug");
+
+CREATE TABLE IF NOT EXISTS "PanelFoto" (
+  "id" TEXT NOT NULL,
+  "cursoId" TEXT NOT NULL,
+  "tipo" TEXT NOT NULL,
+  "datos" BYTEA NOT NULL,
+  "creada" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT "PanelFoto_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "PanelFoto_cursoId_fkey" FOREIGN KEY ("cursoId") REFERENCES "PanelCurso"("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+CREATE INDEX IF NOT EXISTS "PanelFoto_cursoId_idx" ON "PanelFoto"("cursoId");

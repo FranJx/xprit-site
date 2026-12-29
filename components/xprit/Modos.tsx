@@ -2,8 +2,8 @@ import Link from 'next/link'
 import { useState, type CSSProperties } from 'react'
 import { SIMULADORES } from '../../lib/simuladores'
 
-/** Los simuladores como cuadrados que crecen, con una captura de cada uno andando. */
-export default function Modos() {
+/** Los simuladores como cuadrados que crecen. `abiertos` son los que puede usar quien mira. */
+export default function Modos({ abiertos }: { abiertos: string[] }) {
   const [abierto, setAbierto] = useState('seguidor')
   return (
     <section className="marcos rubros modos" aria-label="Simuladores">
@@ -18,7 +18,7 @@ export default function Modos() {
               <div className="mas" id={`${s.slug}-mas`} inert={!on}>
                 <div>
                   <p>{s.texto}</p>
-                  <Link className="boton" href={`/simulador/${s.slug}`}>Abrir simulador</Link>
+                  {abiertos.includes(s.slug) ? <Link className="boton" href={`/simulador/${s.slug}`}>Abrir simulador</Link> : <Link className="boton dos" href={`/contacto?motivo=cursos&simulador=${encodeURIComponent(s.titulo)}`}>Pedir acceso</Link>}
                 </div>
               </div>
             </div>

@@ -2,7 +2,8 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import type { GetServerSideProps, GetServerSidePropsContext, NextApiRequest, NextApiResponse } from 'next'
 import prisma from './prisma'
-import type { Usuario } from './panel-datos'
+import type { Usuario, UsuarioAdmin } from './panel-datos'
+import { SIMULADORES } from './simuladores'
 
 const COOKIE = 'xprit_panel'
 const DIAS = 30
@@ -27,8 +28,9 @@ export async function coincide(clave: string, guardada: string) {
 // Se compara contra esto cuando el usuario no existe, para que la respuesta tarde lo mismo.
 const RELLENO = `${'00'.repeat(16)}:${'00'.repeat(64)}`
 
-export const publico = (u: { id: string; usuario: string; nombre: string; rol: string; activo: boolean; cambiarClave: boolean }): Usuario =>
-  ({ id: u.id, usuario: u.usuario, nombre: u.nombre, admin: u.rol === 'admin', activo: u.activo, cambiarClave: u.cambiarClave })
+export const publico = (u: { id: string; usuario: string; nombre: string; rol: string; activo: boolean; cambiarClave: boolean; simuladores: string[]; pendiente: boolean }): Usuario =>
+  ({ id: u.id, usuario: u.usuario, nombre: u.nombre, rol: u.rol, admin: u.rol === 'admin', activo: u.activo, cambiarClave: u.cambiarClave, simuladores: u.simuladores, pendiente: u.pendiente })
+export const paraAdmin = (u: Parameters<typeof publico>[0] & { contacto: string }): UsuarioAdmin => ({ ...publico(u), contacto: u.contacto })
 
 // ---------- intentos de entrada ----------
 const VENTANA = 15 * 60_000
@@ -49,19 +51,22 @@ function frenar(claves: [string, number][]) {
 }
 
 /** Cuentas del login anterior (TEAM_USERS_JSON). Cada una pasa al panel la primera vez que entra. */
+function anteriores() {
+  try { return JSON.parse(process.env.TEAM_USERS_JSON || '[]') as { username: string; password: string; isAdmin?: boolean }[] } catch { return [] }
+}
 function cuentaAnterior(usuario: string, clave: string) {
   try {
-    const lista = JSON.parse(process.env.TEAM_USERS_JSON || '[]') as { username: string; password: string; isAdmin?: boolean }[]
-    return lista.find((u) => u.username?.toLowerCase() === usuario && !!u.password && timingSafeEqual(Buffer.from(resumen(u.password)), Buffer.from(resumen(clave))))
+    return anteriores().find((u) => u.username?.toLowerCase() === usuario && !!u.password && timingSafeEqual(Buffer.from(resumen(u.password)), Buffer.from(resumen(clave))))
   } catch { return undefined }
 }
+
+const ipDe = (req: NextApiRequest) => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',').pop()!.trim()
 
 export async function entrar(req: NextApiRequest, res: NextApiResponse) {
   const usuario = texto(req.body.usuario, 40).toLowerCase()
   const clave = typeof req.body.clave === 'string' ? req.body.clave.slice(0, 200) : ''
   if (!usuario || !clave) throw new Aviso(400, 'Completá usuario y contraseña.')
-  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',').pop()!.trim()
-  const llaves: [string, number][] = [[`${ip} ${usuario}`, 8], [usuario, 40]]
+  const llaves: [string, number][] = [[`${ipDe(req)} ${usuario}`, 8], [usuario, 40]]
   frenar(llaves)
 
   let u = await prisma.panelUsuario.findUnique({ where: { usuario } })
@@ -73,11 +78,37 @@ export async function entrar(req: NextApiRequest, res: NextApiResponse) {
       u = await prisma.panelUsuario.create({ data: { usuario, nombre, clave: await cifrar(clave), rol: vieja.isAdmin ? 'admin' : 'miembro' } })
     }
   } else if (!bien) u = null
+  if (u?.pendiente) throw new Aviso(403, 'Tu cuenta todavía no está habilitada. Lo hace un administrador del equipo.')
   if (!u || !u.activo) throw new Aviso(401, 'El usuario o la contraseña no son correctos.')
 
   llaves.forEach(([k]) => intentos.delete(k))
   await prisma.panelSesion.deleteMany({ where: { vence: { lt: new Date() } } })
   await abrirSesion(res, u.id)
+}
+
+// ---------- cuentas nuevas ----------
+export function leerUsuario(v: unknown) {
+  const usuario = texto(v, 41).toLowerCase()
+  if (!/^[a-z0-9._-]{3,40}$/.test(usuario)) throw new Aviso(400, 'El usuario lleva entre 3 y 40 letras sin acento, números, puntos o guiones.')
+  return usuario
+}
+export function leerSimuladores(v: unknown) {
+  if (!Array.isArray(v)) throw new Aviso(400, 'La lista de simuladores no es válida.')
+  return SIMULADORES.map((s) => s.slug).filter((s) => v.includes(s))
+}
+
+/** Registro desde /registro. La cuenta queda sin acceso hasta que un administrador la habilita. */
+export async function registrar(req: NextApiRequest) {
+  const { clave } = req.body
+  const nombre = texto(req.body.nombre, 60), contacto = texto(req.body.contacto, 120), usuario = leerUsuario(req.body.usuario)
+  if (!nombre) throw new Aviso(400, 'Escribí tu nombre.')
+  if (!contacto) throw new Aviso(400, 'Dejanos un correo o un WhatsApp para avisarte.')
+  if (typeof clave !== 'string' || clave.length < LARGO_CLAVE || clave.length > 200) throw new Aviso(400, `La contraseña necesita al menos ${LARGO_CLAVE} caracteres.`)
+  // Los usuarios del equipo que todavía no entraron al panel no se pueden tomar.
+  if (anteriores().some((u) => u.username?.toLowerCase() === usuario)) throw new Aviso(409, 'Ese usuario ya existe.')
+  frenar([[`registro ${ipDe(req)}`, 40]]) // alcanza para un aula que comparte conexión
+  if ((await prisma.panelUsuario.count({ where: { pendiente: true } })) >= 500) throw new Aviso(503, 'Ahora no podemos tomar más registros. Escribinos por la página de contacto.')
+  await prisma.panelUsuario.create({ data: { usuario, nombre, contacto, clave: await cifrar(clave), rol: 'alumno', activo: false, pendiente: true } })
 }
 
 // ---------- sesiones ----------
@@ -107,7 +138,8 @@ export const texto = (v: unknown, max: number) => (typeof v === 'string' ? v.tri
 
 // ---------- rutas ----------
 type Metodo = (req: NextApiRequest, res: NextApiResponse, yo: Cuenta) => Promise<unknown>
-type Opciones = { libre?: boolean; admin?: boolean; claveVencida?: boolean }
+// Sin `alumno`, la ruta o la página es solo para el equipo.
+type Opciones = { libre?: boolean; admin?: boolean; alumno?: boolean; claveVencida?: boolean }
 
 /** Arma una ruta de /api/panel: comprueba la sesión y el permiso, y convierte los errores en mensajes. */
 export const ruta = (metodos: Record<string, Metodo>, op: Opciones = {}) => async (req: NextApiRequest, res: NextApiResponse) => {
@@ -121,6 +153,7 @@ export const ruta = (metodos: Record<string, Metodo>, op: Opciones = {}) => asyn
     if (!op.libre) {
       if (!yo) throw new Aviso(401, 'Tu sesión se cerró. Volvé a entrar.')
       if (yo.cambiarClave && !op.claveVencida) throw new Aviso(403, 'Primero elegí tu contraseña.')
+      if (!op.alumno && yo.rol === 'alumno') throw new Aviso(403, 'Esta parte es solo para el equipo.')
       if (op.admin && yo.rol !== 'admin') throw new Aviso(403, 'Solo los administradores pueden hacer esto.')
     }
     res.status(200).json((await metodo(req, res, yo as Cuenta)) ?? {})
@@ -141,9 +174,10 @@ export function pagina(datos?: (yo: Cuenta, ctx: GetServerSidePropsContext) => P
     ctx.res.setHeader('X-Robots-Tag', 'noindex, nofollow')
     const a = (destination: string) => ({ redirect: { destination, permanent: false } })
     const yo = await quien(ctx.req)
-    if (!yo) return a('/panel/entrar')
+    if (!yo) return a(op.alumno && !ctx.resolvedUrl.startsWith('/panel') ? `/panel/entrar?a=${encodeURIComponent(ctx.resolvedUrl.split('?')[0])}` : '/panel/entrar')
     if (yo.cambiarClave && !op.claveVencida) return a('/panel/cuenta')
+    if (!op.alumno && yo.rol === 'alumno') return a('/simulador')
     if (op.admin && yo.rol !== 'admin') return a('/panel/instagram')
-    return { props: { yo: publico(yo), ...(await datos?.(yo, ctx)) } }
+    return { props: { yo: { ...publico(yo), pendientes: yo.rol === 'admin' ? await prisma.panelUsuario.count({ where: { pendiente: true } }) : 0 }, ...(await datos?.(yo, ctx)) } }
   }
 }

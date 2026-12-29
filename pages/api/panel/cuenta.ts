@@ -13,4 +13,4 @@ export default ruta({
     await prisma.panelSesion.deleteMany({ where: { usuarioId: yo.id } })
     await abrirSesion(res, yo.id)
   },
-}, { claveVencida: true })
+}, { claveVencida: true, alumno: true })

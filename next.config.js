@@ -10,11 +10,17 @@ const nextConfig = {
     return [
       { source: '/boards', destination: '/tienda', permanent: false },
       { source: '/boards/:slug', destination: '/tienda', permanent: false },
+      // Direcciones anteriores de las noticias.
+      { source: '/noticias-new/:slug', destination: '/noticias/:slug', permanent: false },
+      { source: '/noticias-dynamic/:slug', destination: '/noticias', permanent: false },
     ]
   },
   async rewrites() {
-    if (!cne) return []
+    // Los simuladores se entregan solo a quien entró con su cuenta.
+    const simuladores = { source: '/simuladores/:archivo*', destination: '/api/simulador/:archivo*' }
+    if (!cne) return [simuladores]
     return [
+      simuladores,
       { source: '/demos/CNE', destination: `${cne}/demos/CNE` },
       { source: '/demos/CNE/:path*', destination: `${cne}/demos/CNE/:path*` },
     ]
