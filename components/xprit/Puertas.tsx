@@ -1,13 +1,12 @@
 import Link from 'next/link'
 import { useState, type CSSProperties, type ReactNode } from 'react'
-import { Pista } from './Dibujos'
 
 type Puerta = { id: string; titulo: string; texto: string; fondo: string; tinta: string; dibujo: ReactNode; foto?: string; boton?: string; ruta?: string; claseBoton?: string }
 
 const PUERTAS: Puerta[] = [
   { id: 'equipo', titulo: 'Equipo', texto: 'Franco Aguirre Elizalde, Marcelo Benítez y sus alumnos. Robots propios y torneos en Argentina, Rumania, Panamá y Singapur.', fondo: '#24272b', tinta: '#fff', dibujo: null, foto: '/fotos/equipo/espaldas.webp', boton: 'Conocer el equipo', ruta: '/quien-somos' },
-  { id: 'tienda', titulo: 'Tienda', texto: 'Placas, kits, ruedas, gomas y robots armados.', fondo: '#e8171f', tinta: '#fff', dibujo: <img className="hives" src="/fotos/tienda/hives-xt/recorte.webp" width={971} height={455} alt="Placa Hives XT" />, boton: 'Ver la tienda', ruta: '/tienda', claseBoton: 'dos' },
-  { id: 'cursos', titulo: 'Cursos', texto: 'Seguidor de línea, laberinto y WRO, con simuladores propios para practicar.', fondo: '#fff', tinta: '#111214', dibujo: <Pista />, boton: 'Ver los cursos', ruta: '/cursos' },
+  { id: 'tienda', titulo: 'Tienda', texto: 'Placas, kits, ruedas, gomas y robots armados.', fondo: '#e8171f', tinta: '#fff', dibujo: <img className="hives" src="/fotos/recortes/hives-xt.webp" width={971} height={455} alt="Placa Hives XT" />, boton: 'Ver la tienda', ruta: '/tienda', claseBoton: 'dos' },
+  { id: 'cursos', titulo: 'Cursos', texto: 'Seguidor de línea, laberinto y WRO, con simuladores propios para practicar.', fondo: '#fff', tinta: '#111214', dibujo: <span className="seg"><i /><img src="/fotos/recortes/speedy-bee.webp" width={822} height={1100} alt="Speedy Bee, seguidor de línea de XpriT" /></span>, boton: 'Ver los cursos', ruta: '/cursos' },
 ]
 
 export default function Puertas() {

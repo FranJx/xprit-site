@@ -1,6 +1,8 @@
 /* Tienda: portada, rubros, productos y pedido. */
 .xp{
 .ti-hero{background:var(--rojo);color:#fff}.ti-hero .top nav a:hover{box-shadow:inset 0 -3px #fff}.ti-hero .eq-in p{margin:0}
+.ti-hero{overflow:hidden}.ti-hero .eq-in{grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:6px 48px}.ti-hero .eq-in>div{grid-column:1;max-width:44ch}.ti-placa{grid-area:1/2/3/3;justify-self:center;width:min(100%,560px);height:auto;rotate:-5deg;filter:drop-shadow(0 20px 20px #0006);transition:rotate .6s cubic-bezier(.2,.8,.2,1);animation:llega .9s cubic-bezier(.2,.8,.2,1) both,flota 5s 1s ease-in-out infinite}.ti-placa:hover{rotate:3deg}@keyframes llega{from{transform:translateX(60vw) rotate(-95deg)}}@keyframes flota{50%{translate:0 -10px}}
+@media(max-width:860px){.ti-hero .eq-in{grid-template-columns:1fr}.ti-placa{grid-area:auto;width:min(84%,440px);margin-top:22px}}
 .rubros{margin-top:0;height:min(66vh,620px)}.rubros .m.on{flex-grow:3}.rubros .m h2{font-size:min(15cqi,84px)}.rubros .m .fondo{transition:transform .8s cubic-bezier(.2,.8,.2,1)}.rubros .m.on .fondo{transform:scale(1.04)}
 .pf{grid-template-columns:1fr minmax(0,1.7fr)}.pf .fi-f>img{aspect-ratio:1.65;object-position:25% 50%}
 .prods{display:grid;gap:20px}.prod{display:grid;grid-template-columns:1.5fr 1fr;background:#fff}

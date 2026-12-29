@@ -30,6 +30,7 @@ export default function Tienda({ productos, contacto }: { productos: Producto[];
         <div className="w eq-in">
           <h1 className="gang">Tienda</h1>
           <div><p>Placas, kits, ruedas, gomas y robots de competencia, por Franco Aguirre Elizalde.</p></div>
+          <img className="ti-placa" src="/fotos/recortes/hives-xt.webp" width={971} height={455} alt="Placa Hives XT" />
         </div>
       </div>
       <main>
