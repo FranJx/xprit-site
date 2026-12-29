@@ -6,13 +6,6 @@ export function Marca({ color = '#fff', className }: { color?: string; className
   )
 }
 
-/** Dibujo provisorio, hasta tener fotos de las placas. */
-export function Placa() {
-  return (
-    <svg viewBox="0 0 420 280" role="img" aria-label="Dibujo provisorio de una placa"><rect x="20" y="20" width="380" height="240" rx="10" fill="#17191c"/><g fill="none" stroke="#3b4046" strokeWidth="3"><path d="M170 90H240V70H300M170 120H270V170H300M170 150H220V215H110M90 180V215M320 105V135"/></g><rect x="60" y="65" width="110" height="115" fill="#b9bdc2"/><rect x="60" y="65" width="110" height="24" fill="#2b2f34"/><text x="115" y="140" textAnchor="middle" fontSize="21" fontWeight="700" fill="#17191c">ESP32</text><rect x="300" y="50" width="46" height="55" fill="#2b2f34" stroke="#b9bdc2" strokeWidth="3"/><rect x="300" y="135" width="46" height="55" fill="#2b2f34" stroke="#b9bdc2" strokeWidth="3"/><rect x="368" y="55" width="24" height="46" fill="#e8171f"/><rect x="368" y="140" width="24" height="46" fill="#e8171f"/><g fill="#d5a94a">{Array.from({ length: 12 }, (_, i) => <circle key={i} cx={70 + i * 18} cy="235" r="5" />)}</g><g fill="#eceded"><circle cx="38" cy="38" r="7"/><circle cx="382" cy="38" r="7"/><circle cx="38" cy="242" r="7"/><circle cx="382" cy="242" r="7"/></g></svg>
-  )
-}
-
 const RECORRIDO = 'M70 150C70 40 190 40 230 110S330 210 380 120 520 30 560 120 520 270 420 250 250 230 190 262 70 260 70 150Z'
 
 export function Pista() {
