@@ -23,7 +23,7 @@ Detrás de nginx o Caddy, con https: `BASE_URL` con el dominio, `TRUST_PROXY=1` 
 
 ### Dentro de otro sitio
 
-Si `BASE_URL` tiene una carpeta, por ejemplo `https://www.xprit-robotics.com/demos/CNE`, la web funciona entera bajo esa ruta. El sitio principal tiene que reenviar `/demos/CNE` y todo lo que cuelga de ahí, sin quitar el prefijo. La demo acepta `BASE_URL`, `DATA_DIR`, `HOST`, `PORT` y `TRUST_PROXY`.
+Si `BASE_URL` tiene una carpeta, por ejemplo `https://xprit-robotics.com/demos/CNE`, la web funciona entera bajo esa ruta. El sitio principal tiene que reenviar `/demos/CNE` y todo lo que cuelga de ahí, sin quitar el prefijo. La demo acepta `BASE_URL`, `DATA_DIR`, `HOST`, `PORT` y `TRUST_PROXY`.
 
 Fuera de `localhost`, la demo exige `DEMO_CLAVE` (12 caracteres o más), no permite registrarse, recuperar contraseña ni mandar mensajes, y pide a los buscadores que no la indexen.
 
@@ -35,7 +35,7 @@ Es un segundo servicio dentro del mismo proyecto que xprit-site.
 2. Variables del servicio `cne`:
 
    ```
-   BASE_URL=https://www.xprit-robotics.com/demos/CNE
+   BASE_URL=https://xprit-robotics.com/demos/CNE
    DEMO_CLAVE=(una clave propia, de 12 caracteres o más)
    HOST=::
    PORT=3000
