@@ -1,0 +1,9 @@
+/* Ajustes para mostrar los simuladores dentro de la web: tipografía propia, rojo de XpriT y sin el título, que ya está en la barra. */
+@font-face{font-family:Archivo;src:url(/fonts/archivo.woff2) format('woff2');font-weight:100 900;font-stretch:62% 125%;font-display:swap}
+:root{--red:#e8171f}
+header{border-top:0}
+header h1{display:none}
+@media(min-width:961px){main{grid-template-rows:minmax(0,1fr)}}
+.tele>.stats{display:grid}
+.stats b{font-size:18px;white-space:nowrap}
+@media(max-width:960px){html,body{height:auto}main{flex:none}}

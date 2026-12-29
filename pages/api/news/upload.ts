@@ -1,5 +1,6 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import jwt from 'jsonwebtoken';
+import { JWT_SECRET } from '../../../lib/clave-jwt';
 import { v2 as cloudinary } from 'cloudinary';
 import formidable from 'formidable';
 import prisma from '../../../lib/prisma';
@@ -46,7 +47,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     const token = authHeader.substring(7);
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'secret') as DecodedToken;
+    const decoded = jwt.verify(token, JWT_SECRET) as DecodedToken;
 
     // Only admin can upload news
     if (!decoded.isAdmin) {

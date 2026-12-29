@@ -1,0 +1,12 @@
+{
+  "nombre": "Hives XT",
+  "rubro": "placas",
+  "resumen": "Placa compacta con ESP32-C3 para manejar los dos motores de un robot chico.",
+  "precio": null,
+  "specs": [
+    ["Microcontrolador", "Módulo ESP32-C3"],
+    ["Conexión", "USB-C"],
+    ["Motores", "2 motores de corriente continua"]
+  ],
+  "notaFoto": "Los motores de la foto no están incluidos."
+}

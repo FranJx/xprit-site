@@ -1,178 +1,86 @@
 import Head from 'next/head'
 import Link from 'next/link'
-import Image from 'next/image'
-import { useState } from 'react'
-import { getRobotBySlugFromDB, getAllRobotsFromDB, getRobotBySlug, getAllRobots, RobotData } from '../../lib/content'
-import { PrismaClient } from '@prisma/client'
-
-const prisma = new PrismaClient()
+import { useState, type CSSProperties, type ReactElement } from 'react'
+import { Encabezado, Sitio } from '../../components/xprit/Sitio'
+import TarjetaRobot from '../../components/xprit/TarjetaRobot'
+import { fichaDe, listarRobots, type Ficha, type Robot } from '../../lib/robots'
 
 export async function getStaticPaths() {
-  // Get all approved robots from database
-  let robots = await getAllRobotsFromDB()
-  
-  // Si no hay en BD, carga del filesystem (legacy)
-  if (!robots || robots.length === 0) {
-    console.log('🤖 Loading robot paths from filesystem (database unavailable or empty)')
-    robots = getAllRobots()
-  }
-  
-  const paths = robots.map(r => ({ params: { slug: r.slug } }))
-  return { paths, fallback: 'blocking' }
+  const robots = await listarRobots()
+  return { paths: robots.map((r) => ({ params: { slug: r.slug } })), fallback: 'blocking' }
 }
 
 export async function getStaticProps({ params }: { params: { slug: string } }) {
-  // Intenta cargar robot aprobado desde BD
-  let robot = await getRobotBySlugFromDB(params.slug)
-  
-  // Si no está en BD o no está aprobado, intenta cargar del filesystem (legacy)
-  if (!robot) {
-    console.log(`🤖 Loading robot ${params.slug} from filesystem (not found in database)`)
-    robot = getRobotBySlug(params.slug)
-  }
-  
-  if (!robot) return { notFound: true }
-  return { props: { robot }, revalidate: 10 } // Re-generar cada 10 segundos para reflejar cambios rápidamente
+  const robot = await fichaDe(params.slug)
+  if (!robot) return { notFound: true, revalidate: 60 }
+  const otros = (await listarRobots()).filter((r) => r.slug !== robot.slug)
+  // Primero los de la misma categoría.
+  otros.sort((a, b) => Number(b.grupo === robot.grupo) - Number(a.grupo === robot.grupo))
+  return { props: { robot, otros: otros.slice(0, 3) }, revalidate: 60 }
 }
 
-export default function RobotPage({ robot }: { robot: RobotData }) {
-  const [currentImageIndex, setCurrentImageIndex] = useState(0)
-  
-  // Use photos array from DB (Cloudinary URLs)
-  const gallery = robot.gallery && robot.gallery.length > 0 ? robot.gallery : [robot.mainImage]
-  const currentImage = gallery[currentImageIndex]
-  
-  const nextImage = () => {
-    setCurrentImageIndex((prev) => (prev + 1) % gallery.length)
-  }
-  
-  const prevImage = () => {
-    setCurrentImageIndex((prev) => (prev - 1 + gallery.length) % gallery.length)
-  }
+const LIMITE_MINISUMO = 500
+
+export default function PaginaRobot({ robot, otros }: { robot: Ficha; otros: Robot[] }) {
+  const [foto, setFoto] = useState(0)
+  const peso = robot.categoria.toLowerCase().includes('minisumo') ? Number(robot.specs.find((s) => s.label === 'Peso')?.value.match(/^(\d+)\s*g/)?.[1] ?? 0) : 0
   return (
     <>
       <Head>
-        <title>{robot.name} — XpriT Robotics</title>
-        <meta name="description" content={robot.description} />
-        <meta property="og:image" content={currentImage} />
+        <title>{`${robot.nombre} | XpriT`}</title>
+        <meta name="description" content={robot.texto} />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        {robot.foto && <meta property="og:image" content={robot.foto.startsWith('/') ? `https://xprit-robotics.com${robot.foto}` : robot.foto} />}
       </Head>
-
-      <main className="min-h-screen p-8">
-        <div className="max-w-6xl mx-auto">
-          <Link href="/robots" className="text-cyan-400 hover:text-cyan-300 mb-6 inline-block">
-            ← Volver a robots
-          </Link>
-
-          <h1 className="text-4xl font-bold mb-8 text-cyan-300">{robot.name}</h1>
-
-          <div className="grid md:grid-cols-2 gap-8">
-            {/* Galería de imágenes */}
-            <div className="bg-gray-800 p-6 rounded-lg border border-gray-700">
-              <h2 className="text-xl font-semibold mb-4">Galería</h2>
-              <div className="w-full h-96 bg-gray-900 rounded relative overflow-hidden flex items-center justify-center group">
-                {currentImage && (
-                  <Image
-                    src={currentImage}
-                    alt={robot.name}
-                    fill
-                    className="object-contain"
-                    priority
-                    unoptimized
-                  />
-                )}
-                
-                {/* Controles de navegación */}
-                {gallery.length > 1 && (
-                  <>
-                    <button
-                      onClick={prevImage}
-                      className="absolute left-2 top-1/2 -translate-y-1/2 bg-cyan-500 hover:bg-cyan-600 text-white p-2 rounded-full z-10 transition-colors"
-                      aria-label="Imagen anterior"
-                    >
-                      ←
-                    </button>
-                    <button
-                      onClick={nextImage}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 bg-cyan-500 hover:bg-cyan-600 text-white p-2 rounded-full z-10 transition-colors"
-                      aria-label="Siguiente imagen"
-                    >
-                      →
-                    </button>
-                  </>
-                )}
-              </div>
-              
-              {/* Miniaturas */}
-              {gallery.length > 1 && (
-                <div className="flex gap-2 mt-4 overflow-x-auto">
-                  {gallery.map((img, idx) => (
-                    <button
-                      key={idx}
-                      onClick={() => setCurrentImageIndex(idx)}
-                      className={`flex-shrink-0 w-16 h-16 rounded border-2 transition-all ${
-                        idx === currentImageIndex ? 'border-cyan-400' : 'border-gray-600 hover:border-gray-500'
-                      }`}
-                    >
-                      <Image
-                        src={img}
-                        alt={`${robot.name} ${idx + 1}`}
-                        fill
-                        className="object-cover rounded"
-                        unoptimized
-                      />
-                    </button>
-                  ))}
-                </div>
-              )}
-              
-              {/* Contador */}
-              {gallery.length > 1 && (
-                <p className="text-sm text-gray-400 mt-3 text-center">
-                  {currentImageIndex + 1} de {gallery.length}
-                </p>
+      <Encabezado />
+      <main className="w rb">
+        <nav className="miga" aria-label="Ubicación"><Link href="/quien-somos">Equipo</Link><Link href="/robots">Robots</Link><span aria-current="page">{robot.nombre}</span></nav>
+        <div className={`fi${robot.fotos.length ? '' : ' sinfoto'}${robot.ancha ? ' ancha' : ''}`}>
+          <div className="fi-t">
+            <h1 className="gang">{robot.nombre}</h1>
+            <p className="rol">{robot.categoria}{robot.anio ? `, ${robot.anio}` : ''}</p>
+            <p className="fi-d">{robot.texto}</p>
+            {robot.notaFoto && <p className="prov">{robot.notaFoto}</p>}
+            {robot.abierto && <a className="boton" href={robot.abierto.repo}>Descargar en GitHub</a>}
+          </div>
+          {robot.fotos.length > 0 && (
+            <div className="fi-f">
+              <img src={robot.fotos[foto]} alt={robot.fotos.length > 1 ? `${robot.nombre}, foto ${foto + 1} de ${robot.fotos.length}` : robot.nombre} />
+              {robot.fotos.length > 1 && (
+                <div className="mini">{robot.fotos.map((f, i) => <button key={f} type="button" aria-label={`Ver foto ${i + 1}`} aria-pressed={i === foto} onClick={() => setFoto(i)}><img src={f} alt="" /></button>)}</div>
               )}
             </div>
-
-            {/* Info y especificaciones */}
-            <div>
-              <div className="bg-gray-800 p-6 rounded-lg border border-gray-700 mb-6">
-                <h3 className="text-xl font-semibold mb-4">Especificaciones</h3>
-                <div className="space-y-3">
-                  {(robot.specs || []).map((s) => (
-                    <div key={s.label} className="flex justify-between border-b border-gray-700 pb-2">
-                      <span className="text-gray-400">{s.label}</span>
-                      <span className="font-semibold text-white">{s.value}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="bg-gray-800 p-6 rounded-lg border border-gray-700">
-                <h3 className="text-xl font-semibold mb-4">Descargas</h3>
-                <ul className="space-y-2">
-                  <li><a href="#" className="text-cyan-400 hover:text-cyan-300">📄 Planos generales (PDF)</a></li>
-                  <li><a href="#" className="text-cyan-400 hover:text-cyan-300">🎨 Modelo 3D (GLB)</a></li>
-                  <li><a href="#" className="text-gray-500">📋 Bill of Materials</a></li>
-                </ul>
-              </div>
-            </div>
-          </div>
-
-          {/* Descripción completa */}
-          <div className="mt-12 bg-gray-800 p-8 rounded-lg border border-gray-700">
-            <h2 className="text-2xl font-bold mb-4">Descripción</h2>
-            <p className="text-gray-300 leading-relaxed whitespace-pre-wrap">{robot.fullDescription || robot.description}</p>
-          </div>
-
-          {/* Proyecto relacionado */}
-          <div className="mt-12 p-8 bg-gradient-to-r from-cyan-900/30 to-blue-900/30 rounded-lg text-center">
-            <h3 className="text-2xl font-bold mb-4">¿Quieres conocer noticias sobre este robot?</h3>
-            <Link href="/noticias" className="inline-block px-6 py-3 bg-cyan-500 text-black rounded-lg font-semibold hover:bg-cyan-400 transition-colors">
-              Leer noticias
-            </Link>
-          </div>
+          )}
         </div>
+        <div className="fi-datos">
+          {robot.specs.length > 0 && (
+            <section>
+              <h2>Ficha técnica</h2>
+              <dl>{robot.specs.map((s) => <div key={s.label}><dt>{s.label}</dt><dd>{s.value}</dd></div>)}</dl>
+              {peso > 0 && <div className="peso" role="img" aria-label={`Pesa ${peso} de los ${LIMITE_MINISUMO} gramos permitidos en minisumo`}><i style={{ '--v': `${Math.min(100, (peso / LIMITE_MINISUMO) * 100)}%` } as CSSProperties} /><p><b>{peso} g</b><span>Límite de minisumo: {LIMITE_MINISUMO} g</span></p></div>}
+            </section>
+          )}
+          {robot.puntos.length > 0 && <section><h2>Cómo es</h2><ul className="puntos">{robot.puntos.map((p) => <li key={p}>{p}</li>)}</ul></section>}
+        </div>
+        {robot.abierto && (
+          <section className="abi">
+            <div>
+              <h2>Armá el tuyo</h2>
+              <p>El diseño es abierto. En GitHub están los archivos para fabricarlo.</p>
+              <ul className="puntos">{robot.abierto.archivos.map((a) => <li key={a}>{a}</li>)}</ul>
+              <p className="lic">Licencia: {robot.abierto.licencia}</p>
+              <a className="boton" href={robot.abierto.repo}>Descargar en GitHub</a>
+            </div>
+            <div>
+              <h3>Componentes</h3>
+              <ul className="comp">{robot.abierto.componentes.map(([n, c]) => <li key={n}><b>{c}</b>{n}</li>)}</ul>
+            </div>
+          </section>
+        )}
+        <section className="fi-otros"><h2>Más robots</h2><div className="robs">{otros.map((r) => <TarjetaRobot key={r.slug} r={r} />)}</div></section>
       </main>
     </>
   )
 }
+
+PaginaRobot.getLayout = (page: ReactElement) => <Sitio>{page}</Sitio>

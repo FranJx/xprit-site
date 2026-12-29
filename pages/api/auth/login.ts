@@ -1,5 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import jwt from 'jsonwebtoken';
+import { JWT_SECRET } from '../../../lib/clave-jwt';
 
 interface TeamUser {
   username: string;
@@ -23,7 +24,6 @@ function getTeamUsers(): TeamUser[] {
   }
 }
 
-const JWT_SECRET = process.env.JWT_SECRET || 'xprit-robotics-secret-key-2025-cambiar-en-produccion';
 
 export default function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'POST') {

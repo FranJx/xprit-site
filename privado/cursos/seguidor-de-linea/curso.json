@@ -1,0 +1,217 @@
+{
+  "titulo": "Armá tu primer seguidor de línea",
+  "resumen": "Construí y programá un robot que sigue una línea solo, con Arduino Nano, ocho sensores y control PID.",
+  "robot": "Seguidor de línea",
+  "acceso": "cuentas",
+  "simulador": "seguidor",
+  "portada": "portada.webp",
+  "materiales": [
+    "1 Arduino Nano con su cable USB",
+    "1 driver de motores TB6612FNG",
+    "1 barra de sensores QTR-8A (la analógica)",
+    "2 micromotores N20 de 6 V con reductora, de 1000 a 1500 RPM",
+    "2 soportes para los motores",
+    "2 ruedas de goma de unos 32 mm",
+    "1 bolita de apoyo (ball caster)",
+    "1 batería LiPo 2S de 7,4 V, de 300 a 500 mAh",
+    "1 cargador balanceador para LiPo",
+    "1 interruptor y 1 pulsador",
+    "1 chasis: placa, acrílico, MDF o impreso en 3D",
+    "Cables, estaño y soldador",
+    "Destornillador, regla y multímetro",
+    "Cinta aisladora negra de 19 mm para la pista"
+  ],
+  "pasos": [
+    {
+      "titulo": "Entendé cómo sigue la línea",
+      "fotos": ["en-pista.webp", "error.webp"],
+      "texto": [
+        "Adelante, el robot lleva ocho sensores que miran el piso. Cada uno ilumina la pista con luz infrarroja y mide cuánta vuelve: el blanco refleja mucho y el negro, poco.",
+        "",
+        "Con esas ocho lecturas, el programa calcula el **error**: cuánto se corrió la línea del centro de la barra.",
+        "",
+        "- Error 0: la línea está al centro y las dos ruedas giran igual.",
+        "- Error positivo: la línea está a la derecha, entonces acelera la rueda izquierda y frena la derecha.",
+        "- Error negativo: al revés.",
+        "",
+        "El robot repite esta cuenta 500 veces por segundo. En la foto, dos seguidores de XpriT sobre una línea blanca; en este curso usamos una línea negra, que es más fácil de armar en casa."
+      ]
+    },
+    {
+      "titulo": "Armá el chasis",
+      "fotos": ["medidas.webp", "desde-arriba.webp"],
+      "texto": [
+        "Usá estas medidas como punto de partida. Son las mismas que trae el simulador, así después podés comparar.",
+        "",
+        "1. Fijá los dos motores atrás, enfrentados y bien alineados.",
+        "2. Poné la barra de sensores adelante, a unos 110 mm del eje de las ruedas.",
+        "3. Colocá la bolita de apoyo cerca de los sensores.",
+        "4. Ajustá la altura hasta que los sensores queden a **3 mm del piso**. Con más de 6 mm leen mal.",
+        "5. Ubicá la batería sobre el eje de las ruedas, para que tengan más agarre.",
+        "",
+        "Antes de seguir, empujalo con la mano sobre una mesa: tiene que rodar derecho y sin que la barra toque el piso.",
+        "",
+        "La segunda foto es de un seguidor de competencia de XpriT. Tiene la misma idea: motores y batería atrás, sensores adelante."
+      ]
+    },
+    {
+      "titulo": "Conectá la energía",
+      "fotos": ["energia.webp"],
+      "texto": [
+        "Hacé las conexiones con la **batería desconectada**.",
+        "",
+        "1. Llevá el positivo de la batería al interruptor.",
+        "2. Del interruptor, un cable va a **VM** del driver y otro a **VIN** del Nano.",
+        "3. Uní todos los **GND**: batería, driver, Nano y sensores.",
+        "",
+        "Antes de conectar la batería, revisá con el multímetro que no haya continuidad entre el positivo y GND.",
+        "",
+        "**Cuidado con la LiPo**",
+        "",
+        "- No la conectes al revés ni dejes que se toquen los cables: puede prenderse fuego.",
+        "- Cargala solo con un cargador balanceador, y quedate cerca mientras carga.",
+        "- No la uses por debajo de 3,3 V por celda, es decir, 6,6 V en total.",
+        "- Si está hinchada o golpeada, no la uses más.",
+        "- Si sos menor, hacé este paso con una persona adulta."
+      ]
+    },
+    {
+      "titulo": "Conectá el driver y los motores",
+      "fotos": ["conexion-driver.webp"],
+      "texto": [
+        "El Nano no puede mover los motores solo. El driver recibe sus órdenes y les entrega la corriente de la batería.",
+        "",
+        "1. Hacé las nueve conexiones del diagrama.",
+        "2. Conectá el motor **izquierdo** a AO1 y AO2.",
+        "3. Conectá el motor **derecho** a BO1 y BO2.",
+        "",
+        "Izquierda y derecha son siempre mirando el robot desde atrás. No te preocupes por la polaridad de los motores: si alguno gira al revés, lo corregimos en un paso que viene."
+      ]
+    },
+    {
+      "titulo": "Conectá los sensores y el botón",
+      "fotos": ["conexion-sensores.webp"],
+      "texto": [
+        "1. Conectá las ocho salidas de la barra a los pines **A0 a A7**, en orden.",
+        "2. Conectá VCC a 5V y GND a GND.",
+        "3. Dejá LEDON sin conectar: así los LED de la barra quedan siempre prendidos.",
+        "4. Conectá una pata del pulsador a **D12** y la otra a **GND**.",
+        "",
+        "Usá un Nano y no un Uno común: A6 y A7 no están en los pines del Uno.",
+        "",
+        "Los LED de la barra son infrarrojos y no se ven a simple vista. Con la cámara de algunos celulares se ven violetas."
+      ]
+    },
+    {
+      "titulo": "Probá los motores",
+      "codigo": "motores.ino",
+      "texto": [
+        "Apoyá el robot sobre algo que deje **las ruedas en el aire**.",
+        "",
+        "1. Abrí el Arduino IDE y pegá este programa.",
+        "2. En Herramientas, elegí la placa **Arduino Nano** y el puerto.",
+        "3. Tocá Subir. Si no carga, probá con el procesador **ATmega328P (Old Bootloader)**.",
+        "4. Conectá la batería, prendé el interruptor y tocá el botón.",
+        "",
+        "Tiene que girar primero la rueda izquierda, después la derecha y al final las dos, siempre **hacia adelante**.",
+        "",
+        "- Si una gira al revés, apagá el robot e invertí los dos cables de ese motor.",
+        "- Si empieza la derecha, los motores están cambiados de lado en el driver.",
+        "- Si no gira ninguna, revisá la batería, STBY y los GND."
+      ]
+    },
+    {
+      "titulo": "Probá los sensores",
+      "codigo": "sensores.ino",
+      "texto": [
+        "Pegá un pedazo de cinta negra sobre una hoja blanca. Cargá este programa y abrí el **Monitor Serie** a 9600 baudios.",
+        "",
+        "Vas a ver ocho columnas, una por sensor. Pasá la barra despacio sobre la cinta, de un lado al otro:",
+        "",
+        "- Sobre el blanco, el número baja.",
+        "- Sobre el negro, el número sube.",
+        "- Con la cinta debajo del sensor de la **izquierda**, tiene que subir la **primera** columna.",
+        "",
+        "Si sube la última, la barra quedó al revés: en el programa del próximo paso escribí los pines en el orden contrario, de A7 a A0.",
+        "",
+        "Si una columna no cambia nunca, revisá ese cable. Si casi no hay diferencia entre blanco y negro, acercá la barra al piso."
+      ]
+    },
+    {
+      "titulo": "Cargá el programa",
+      "codigo": "seguidor.ino",
+      "texto": [
+        "1. En el Arduino IDE, abrí Herramientas, Administrar bibliotecas.",
+        "2. Buscá **QTRSensors**, de Pololu, e instalala.",
+        "3. Pegá el programa y subilo a la placa.",
+        "",
+        "Hace tres cosas, una y otra vez: lee la línea, calcula el error y corrige la velocidad de cada rueda.",
+        "",
+        "Los valores que vas a cambiar están juntos, en la parte de **AJUSTES**:",
+        "",
+        "- **BASE** es la velocidad cuando va derecho.",
+        "- **MAX_PWM** es el tope de los motores. Está en 180 porque son de 6 V y la batería cargada llega a 8,4 V.",
+        "- **Kp**, **Ki** y **Kd** son las correcciones del PID.",
+        "",
+        "Si tu pista es negra con la línea blanca, cambiá LINEA_BLANCA a 1."
+      ]
+    },
+    {
+      "titulo": "Calibrá y da la primera vuelta",
+      "texto": [
+        "Armá una pista cerrada con la cinta negra sobre un piso o una cartulina blanca. Empezá con curvas amplias y sin cruces.",
+        "",
+        "1. Poné el robot sobre la línea, con la barra centrada, y prendelo.",
+        "2. Tocá el botón. Gira para un lado y para el otro mientras se prende el LED: está **calibrando**, es decir, aprendiendo cuánto valen tu blanco y tu negro.",
+        "3. Volvé a centrarlo sobre la línea.",
+        "4. Tocá el botón otra vez y soltalo: arranca.",
+        "5. Para frenarlo, tocá el botón de nuevo.",
+        "",
+        "Al calibrar, todos los sensores tienen que pasar por la línea. Si el robot gira muy poco, movelo un poco con la mano durante la calibración.",
+        "",
+        "Si arranca y **se escapa de la línea**, casi siempre es una de estas dos cosas: los sensores están en el orden contrario o los motores están cambiados de lado. Repetí las dos pruebas anteriores."
+      ]
+    },
+    {
+      "titulo": "Entendé el PID en el simulador",
+      "texto": [
+        "Antes de ajustar el robot, probá en el simulador, que no gasta batería. Tu cuenta tiene que tener habilitado el **Seguidor**.",
+        "",
+        "En la pestaña PID poné BASE en 150 y probá estos valores. Mirá el **Error RMS** al terminar cada vuelta: cuanto más bajo, mejor sigue la línea.",
+        "",
+        "1. Kp 20 y Kd 0: el robot va y viene, y el error ronda los 14 mm por vuelta.",
+        "2. Kp 20 y Kd 0,8: se calma, y baja a unos 11 mm.",
+        "3. Kp 45 y Kd 0,8: corrige con más fuerza y baja a unos 5 mm.",
+        "",
+        "Qué hace cada uno:",
+        "",
+        "- **Kp** corrige según lo lejos que está la línea. Poco, se abre en las curvas; mucho, tiembla.",
+        "- **Kd** corrige según lo rápido que se mueve la línea. Frena el vaivén.",
+        "- **Ki** corrige un error que se mantiene en el tiempo. Para empezar, dejalo en 0.",
+        "",
+        "Ahora subí BASE a 180 y después a 220. A 220 el error crece mucho y la vuelta sale más lenta que a 180: **ir más rápido no siempre baja el tiempo**."
+      ]
+    },
+    {
+      "titulo": "Ajustalo en la pista",
+      "texto": [
+        "Los valores del simulador son un punto de partida: tu robot pesa distinto y tiene otro agarre. Cambiá **un solo valor por vez** y anotá cada prueba.",
+        "",
+        "1. Dejá BASE en 60, con Ki y Kd en 0.",
+        "2. Subí Kp de a 5 hasta que siga las curvas. Cuando empiece a temblar en las rectas, bajalo un poco.",
+        "3. Subí Kd de a 0,1 hasta que deje de ir y venir.",
+        "4. Cuando dé cinco vueltas seguidas sin salirse, subí BASE de a 10 y repetí.",
+        "",
+        "**Si algo no anda**",
+        "",
+        "- Tiembla en las rectas: bajá Kp o Kd.",
+        "- Se abre en las curvas: subí Kp o bajá BASE.",
+        "- Va y viene cada vez más: subí Kd.",
+        "- Patina: limpiá las ruedas y la pista.",
+        "- Ayer andaba y hoy no: cargá la batería y volvé a calibrar. La luz del lugar también cambia las lecturas.",
+        "",
+        "Cuando ya no puedas subir BASE sin que se salga, tenés tu primer tiempo para mejorar."
+      ]
+    }
+  ]
+}

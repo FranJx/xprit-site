@@ -1,0 +1,22 @@
+{
+  "planes": [
+    { "nombre": "Silver", "usd": 50, "minimo": "3 meses", "resumen": "Tu logo en la web y en los stickers del equipo." },
+    { "nombre": "Gold", "usd": 150, "minimo": "3 meses", "resumen": "Sumás la remera del equipo y menciones en torneos y prensa." },
+    { "nombre": "Platinum", "usd": 300, "minimo": "6 meses", "resumen": "Tu logo sobre un robot, en el stand y en una página propia." },
+    { "nombre": "Diamante", "usd": 500, "minimo": "12 meses", "resumen": "Tu logo en todos los robots y en la portada de la web." }
+  ],
+  "incluye": [
+    ["Logo en la web", "Chico", "Mediano", "Grande", "En la portada"],
+    ["Menciones en redes", "1 por mes", "2 a 3 por mes", "1 por semana", "2 por semana"],
+    ["Stickers con tu logo", true, true, true, true],
+    ["Logo en la remera", false, true, true, true],
+    ["Menciones en prensa y torneos", false, true, true, true],
+    ["Logo en los robots", false, false, "En uno", "En todos"],
+    ["Lugar en el stand", false, false, true, true],
+    ["Página propia en la web", false, false, true, true],
+    ["Video", false, false, "30 a 60 segundos", "2 a 3 minutos"],
+    ["Informe mensual", false, false, true, true],
+    ["Robot con tu marca", false, false, false, true],
+    ["Descuento en consultoría", "10%", "15%", "25%", "35%"]
+  ]
+}

@@ -1,0 +1,1602 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Seguidor de línea y robotracer | XpriT</title>
+<meta name="description" content="Simulador web de robot seguidor de línea con física de tracción diferencial, motores DC y agarre de neumáticos. Se programa el robot en JavaScript estilo Arduino y se ajustan PID, geometría, ruedas, RPM y una barra de 4 a 32 sensores infrarrojos tipo QTR. Incluye modo robotracer con marcas laterales, encoders y giróscopo: mapea la pista en la primera vuelta y corre con perfil de velocidad. Telemetría en vivo, tiempos de vuelta y editor para dibujar pistas propias.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#0e0e0e,#f1f1f1);--mute:light-dark(#666,#9a9a9a);--rule:light-dark(#dcdcdc,#2b2b2b);--soft:light-dark(#f3f3f3,#181818);--field:light-dark(#e4e4e4,#1d1d1d);--red:#e4002b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Archivo,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:10px 16px;border-top:6px solid var(--ink);border-bottom:1px solid var(--rule)}
+h1{font-size:clamp(20px,2.6vw,30px);line-height:1.05;margin:0 auto 0 0;font-stretch:112%;font-weight:800;letter-spacing:-.01em}
+h1 b{color:var(--red)}
+button,select{font:inherit;font-size:15px;min-height:40px;padding:0 14px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:0;cursor:pointer}
+button:hover{background:var(--soft)}
+button.on,button.pri{background:var(--ink);color:var(--bg)}
+button.red{background:var(--red);border-color:var(--red);color:#fff}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 390px;min-height:0}
+.stage{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--rule)}
+.view{position:relative;flex:1;min-height:340px;background:var(--field)}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#cv.draw{cursor:crosshair}
+#msg{position:absolute;left:12px;top:12px;max-width:calc(100% - 24px);background:var(--ink);color:var(--bg);padding:8px 12px;font-weight:600;display:none}
+#msg.err{background:var(--red);color:#fff}
+#hud{position:absolute;right:12px;bottom:12px;font-size:13px;color:var(--mute);background:color-mix(in srgb,var(--bg) 80%,transparent);padding:4px 8px}
+.tele{display:grid;grid-template-columns:200px minmax(0,1fr) 240px;border-top:1px solid var(--rule);height:190px}
+.tele>div{padding:10px 12px;border-right:1px solid var(--rule);display:flex;flex-direction:column;min-height:0}
+.tele>div:last-child{border-right:0}
+.tele h3{margin:0 0 6px;font-size:13px;font-weight:600;color:var(--mute)}
+#bars{flex:1;display:flex;align-items:flex-end;gap:2px;border-bottom:1.5px solid var(--ink)}
+#bars i{flex:1;background:var(--red);min-height:1px}
+#barlbl{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:3px}
+#chart{flex:1;width:100%;min-height:0}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;align-content:start}
+.stats div{display:flex;flex-direction:column}
+.stats span{font-size:12px;color:var(--mute)}
+.stats b{font-size:22px;line-height:1.1;font-stretch:112%;font-weight:800;font-variant-numeric:tabular-nums}
+aside{display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;border-bottom:1.5px solid var(--ink)}
+.tabs button{flex:1;border:0;padding:0 6px;min-height:44px;font-weight:600}
+.tabs button.on{background:var(--ink);color:var(--bg)}
+.tabs .trc{display:none}body.tracer .tabs .trc{display:block}
+.strat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.strat label{font-size:13px;font-weight:600;display:flex;flex-direction:column;gap:4px}.strat select{padding:0 6px}
+table.t{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}table.t th,table.t td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--rule)}table.t th{font-size:12px;color:var(--mute);font-weight:600}td.ok{color:#0a8f4a;font-weight:700}td.bad{color:var(--red)}
+.mapwrap{max-height:320px;overflow:auto}
+.pane{flex:1;overflow:auto;padding:14px 16px 24px;display:none}
+.pane.on{display:block}
+.prm{display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:2px 10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--rule)}
+.prm label{font-weight:600;font-size:14px}
+.prm .num{display:flex;align-items:center;gap:4px;justify-content:flex-end}
+.prm .num input{width:72px;font:inherit;font-size:16px;padding:4px 6px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
+.prm em{font-style:normal;font-size:12px;color:var(--mute);width:34px}
+.prm input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--red);height:26px;margin:0}
+.info{background:var(--soft);padding:10px 12px;margin:14px 0;font-size:14px}
+.info b{font-variant-numeric:tabular-nums}
+.warn{color:var(--red);font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.row button{min-height:44px}
+.note{font-size:13px;color:var(--mute);margin:6px 0 12px}
+h2{font-size:18px;font-stretch:112%;font-weight:800;margin:18px 0 6px}
+h2:first-child{margin-top:0}
+#code{width:100%;height:360px;font:13px/1.5 ui-monospace,Consolas,"Cascadia Mono",monospace;padding:10px;border:1.5px solid var(--ink);background:var(--soft);color:var(--ink);resize:vertical;tab-size:2;white-space:pre;overflow:auto}
+#out{font:12px/1.45 ui-monospace,Consolas,monospace;background:var(--soft);padding:8px 10px;height:130px;overflow:auto;white-space:pre-wrap;margin-top:8px}
+#out .e{color:var(--red)}
+textarea#cfg{width:100%;height:120px;font:12px ui-monospace,Consolas,monospace;padding:8px;background:var(--soft);color:var(--ink);border:1px solid var(--rule)}
+details{margin-top:16px}summary{cursor:pointer;font-weight:600;min-height:32px}
+label.chk{display:flex;gap:8px;align-items:center;min-height:44px;font-weight:600}
+label.chk input{width:20px;height:20px;accent-color:var(--red)}
+@media(max-width:960px){main{grid-template-columns:minmax(0,1fr)}.stage{border-right:0}.view{min-height:58vh}aside{border-top:1.5px solid var(--ink)}.pane{overflow:visible}.tele{grid-template-columns:150px minmax(0,1fr);height:auto}.tele>div{height:170px}.tele>div:last-child{grid-column:1/-1;height:auto;border-top:1px solid var(--rule)}.stats{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:520px){.tele{grid-template-columns:minmax(0,1fr)}.tele>div{border-right:0;border-bottom:1px solid var(--rule)}.stats{grid-template-columns:1fr 1fr}header{padding:8px 12px}}
+</style>
+<link rel="stylesheet" href="/simuladores/xprit.css">
+</head>
+<body>
+<header>
+  <h1>Seguidor de línea <b>·</b> simulador</h1>
+  <select id="mode" aria-label="Tipo de robot"><option value="line">Seguidor de línea</option><option value="tracer">Robotracer</option><option value="simple">Robotracer sin encoders</option></select>
+  <button id="run" class="pri">Pausar</button>
+  <button id="reset">Reiniciar</button>
+  <select id="speed" aria-label="Velocidad de simulación"><option value=".25">×0.25</option><option value=".5">×0.5</option><option value="1" selected>×1 tiempo real</option><option value="2">×2</option><option value="4">×4</option></select>
+  <button id="follow">Seguir robot</button>
+  <button id="fit">Encuadrar</button>
+  <button id="restore" title="Vuelve parámetros, código y pista a como venían">Restaurar original</button>
+</header>
+<main>
+  <section class="stage">
+    <div class="view">
+      <canvas id="cv"></canvas>
+      <div id="msg"></div>
+      <div id="hud">Arrastrá para mover · rueda para zoom</div>
+    </div>
+    <div class="tele">
+      <div><h3>Sensores (0–1000)</h3><div id="bars"></div><div id="barlbl"><span>izq</span><span id="poslbl">pos</span><span>der</span></div></div>
+      <div><h3>Telemetría · últimos 6 s</h3><canvas id="chart"></canvas></div>
+      <div class="stats">
+        <div><span>Velocidad</span><b id="sv">0.00</b></div>
+        <div><span id="lsl">Vuelta actual</span><b id="sl">0.00</b></div>
+        <div><span id="lsb">Mejor vuelta</span><b id="sb">—</b></div>
+        <div><span id="lsn">Vueltas</span><b id="sn">0</b></div>
+        <div><span>Error RMS</span><b id="se">0.0</b></div>
+        <div><span>Estado</span><b id="ss">OK</b></div>
+      </div>
+    </div>
+  </section>
+  <aside>
+    <nav class="tabs">
+      <button data-t="robot" class="on">Robot</button>
+      <button data-t="sens">Sensores</button>
+      <button data-t="pid">PID</button>
+      <button data-t="code">Código</button>
+      <button data-t="track">Pista</button>
+      <button data-t="trc" class="trc">Tracer</button>
+    </nav>
+    <div class="pane on" id="p-robot">
+      <h2>Chasis y motores</h2>
+      <div id="g-robot"></div>
+      <div class="info" id="derived"></div>
+      <details><summary>Exportar / importar configuración</summary>
+        <p class="note">Copiá este JSON para guardar tu robot, o pegá uno y aplicalo.</p>
+        <textarea id="cfg" spellcheck="false"></textarea>
+        <div class="row"><button id="cfgcopy">Copiar</button><button id="cfgapply">Aplicar</button><button id="cfgdef">Valores por defecto</button></div>
+      </details>
+    </div>
+    <div class="pane" id="p-sens">
+      <h2>Barra de sensores</h2>
+      <p class="note">Modelos rápidos:</p>
+      <div class="row" id="qtr"></div>
+      <div id="g-sens"></div>
+      <div class="info" id="sinfo"></div>
+    </div>
+    <div class="pane" id="p-pid">
+      <h2>Control en vivo</h2>
+      <p class="note">Estos valores llegan al código como <code>Kp</code>, <code>Ki</code>, <code>Kd</code>, <code>BASE</code> y <code>MAX</code>, y cambian mientras el robot corre.</p>
+      <div id="g-pid"></div>
+      <div class="info">El error que usa el PID de ejemplo está en “sensores”: 1.0 equivale a que la línea esté un sensor corrida del centro. La derivada es por segundo, así cambiar el período del loop no desafina Kd.</div>
+    </div>
+    <div class="pane" id="p-code">
+      <h2>Programa del robot</h2>
+      <div class="row"><select id="tpl" aria-label="Plantilla"><option value="pid">PID clásico</option><option value="curve">PID + frenado en curvas</option><option value="bang">On/Off (bang-bang)</option><option value="simple">Robotracer sin encoders</option><option value="tracer">Robotracer (mapeo + perfil)</option></select><button id="tplload">Usar plantilla</button></div>
+      <textarea id="code" spellcheck="false" aria-label="Código"></textarea>
+      <div class="row"><button id="compile" class="red">Cargar y reiniciar</button><button id="clr">Limpiar consola</button></div>
+      <div id="out"></div>
+      <details id="inobox"><summary>Exportar a Arduino</summary>
+        <p class="note">Genera el sketch para <b>Arduino Nano/Uno + TB6612FNG + QTR analógico</b> con los valores actuales. Funciona en los modos <b>Seguidor de línea</b> y <b>Robotracer sin encoders</b>. Revisá los pines al principio del archivo.</p>
+        <div class="row"><button id="inogen" class="red">Generar código</button><button id="inocopy">Copiar</button><button id="inodl">Descargar .ino</button></div>
+        <div class="info" id="inowarn"></div>
+        <textarea id="ino" spellcheck="false" aria-label="Código Arduino" style="min-height:260px"></textarea>
+      </details>
+      <details><summary>Referencia de la API</summary>
+        <div class="note" style="line-height:1.6">
+        <b>sensors[i]</b> lectura 0 (fondo) … 1000 (línea); i = 0 es el sensor de la izquierda.<br>
+        <b>readLine()</b> posición 0 … (NUM_SENSORS−1)·1000, igual que QTRSensors. Si pierde la línea devuelve el extremo donde la vio por última vez.<br>
+        <b>onLine</b> true si algún sensor ve la línea.<br>
+        <b>setMotors(izq, der)</b> PWM −255 … 255.<br>
+        <b>NUM_SENSORS, CENTER, dt</b> (segundos), <b>millis(), micros()</b><br>
+        <b>Kp, Ki, Kd, BASE, MAX</b> de los deslizadores.<br>
+        <b>constrain(), map(), abs(), min(), max(), sign()</b><br>
+        <b>print(...)</b> a la consola · <b>plot(valor)</b> traza extra en la telemetría.<br>
+        Las variables declaradas fuera de loop() conservan su valor entre llamadas.<br><br><b>Robotracer</b><br><b>encoders()</b> → {left, right} mm recorridos por cada rueda (si patina, cuenta de más).<br><b>speed()</b> velocidad medida por los encoders, m/s · <b>gyro()</b> giro en °/s (+ = a la izquierda).<br><b>markerLeft, markerRight</b> sensores de marca (distancia en la pestaña Sensores) · <b>VMAX</b> velocidad máxima teórica, m/s.<br><b>start(n)</b> si existe, se llama al empezar cada intento · <b>RUN, MODO, FACTOR</b> del intento actual.<br><b>RECORTE, V_MAPEO, A_LAT, A_FRENO, A_ACEL, V_TOPE, KV, UMBRAL_RECTA, MARGEN, SEGURIDAD, ESPERA_RECTA, KP_ALTO, KD_ALTO, PRIORIDAD_GIRO, FRENO_FINAL, DIST_META, TAU, GIRO_CAL, FRENO_MS, ANCHO_RUEDAS</b> de la pestaña Tracer · <b>LARGO_SENSOR, PITCH</b> mm.<br><b>publishMap([{largo, giro, errorSuma, errorMedio, radio, vmax, ventrada}])</b> muestra el mapa en la pestaña Tracer.
+        </div>
+      </details>
+    </div>
+    <div class="pane" id="p-track">
+      <h2>Pista</h2>
+      <div class="row" id="presets"></div>
+      <div class="row"><button id="drawbtn">Dibujar pista propia</button></div>
+      <p class="note" id="drawnote">Tocá “Dibujar”, después trazá un recorrido cerrado sobre el área con el mouse o el dedo. Se suaviza y se cierra sola.</p>
+      <div id="g-track"></div>
+      <label class="chk"><input type="checkbox" id="invert"> Línea blanca sobre fondo negro</label>
+      <div class="info" id="tinfo"></div>
+    </div>
+    <div class="pane" id="p-trc">
+      <h2>Competencia</h2>
+      <div class="info" id="rtinfo"></div>
+      <div id="atts"></div>
+      <div class="row"><button id="nextatt" class="red">Siguiente intento</button></div>
+      <label class="chk"><input type="checkbox" id="auto" checked> Pasar solo al siguiente intento</label>
+      <h2>Práctica</h2>
+      <p class="note">Para probar PID y perfiles muchas veces: el mapa se guarda solo al terminar un mapeo y queda guardado aunque toques Reiniciar o cambies el código.</p>
+      <label class="chk"><input type="checkbox" id="prac"> Práctica: intentos sin límite, todos en carrera con el mapa guardado</label>
+      <div id="g-prac"></div>
+      <div class="info" id="practinfo"></div>
+      <div class="row"><button id="mapdel">Borrar mapa guardado de esta pista</button></div>
+      <h2>Estrategia por intento</h2>
+      <p class="note">Elegí qué hace cada intento. FACTOR multiplica A_LAT y V_TOPE de la carrera: menos de 100 % es más seguro, más de 100 % arriesga.</p>
+      <div class="strat" id="modes"></div>
+      <div id="g-strat"></div>
+      <h2>Perfil de velocidad</h2>
+      <p class="note">Llegan al código con estos nombres y se aplican al empezar cada intento.</p>
+      <div id="g-trc"></div>
+      <h2>Mapa del robot</h2>
+      <div id="mapv" class="note">Todavía no hay mapa: lo arma el intento de mapeo.</div>
+      <details><summary>Reglamento de ロボトレース (resumen)</summary>
+        <div class="note" style="line-height:1.6">
+        <b>Pista:</b> superficie negra con línea blanca de 19 mm. Solo rectas y arcos, radio mínimo 150 mm, al menos 150 mm entre cambios de curvatura. Hasta 60 m por vuelta. Puede cruzarse a 90° ±5°, sin doblar en el cruce. Recta de 250 mm antes y después de la largada, la meta y los cruces.<br>
+        <b>Marcas:</b> 19 × 80 mm, a 40 mm del borde de la línea. A la derecha, una en la línea de largada y otra en la de meta (1 m antes de la largada). A la izquierda, una en cada punto donde cambia la curvatura.<br>
+        <b>Robot:</b> autónomo, hasta 250 × 250 × 200 mm. No se le puede cargar información de la pista después de que la publican: tiene que medirla él.<br>
+        <b>Competencia:</b> 3 minutos y hasta 3 intentos. El tiempo va de la línea de largada a la de meta. Después tiene que frenar solo dentro del área de largada/meta y quedarse quieto 2 s, si no, el intento no vale. Si sale de la línea por completo o se queda quieto 2 s en la pista, el intento termina. Cuenta el mejor tiempo.<br>
+        Fuente: <a href="https://www.ntf.or.jp/archives/directory/jp/ntf-HP/mouse/taikai/24-rule-rt-j.pdf">reglamento oficial de NTF (PDF, japonés)</a>.
+        </div>
+      </details>
+    </div>
+  </aside>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i);
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+
+/* ---------- parámetros ---------- */
+const DEFS=[
+ ['robot','L','Largo: eje de ruedas → sensores',30,250,1,'mm',110],
+ ['robot','W','Ancho: rueda ↔ rueda',50,250,1,'mm',120],
+ ['robot','D','Diámetro de rueda',15,80,.5,'mm',32],
+ ['robot','rpm','RPM del motor (sin carga, en la rueda)',100,6000,10,'rpm',1500],
+ ['robot','torque','Torque de parada por motor',.05,5,.05,'kg·cm',.6],
+ ['robot','mass','Masa total',50,1000,5,'g',180],
+ ['robot','mu','Agarre de las ruedas (μ)',.2,2,.05,'',1.3],
+ ['robot','wfrac','Peso sobre las ruedas (resto en el patín)',50,100,1,'%',85],
+ ['robot','fan','Turbina de succión: fuerza contra el piso',0,12,.1,'N',0],
+ ['sens','n','Cantidad de sensores',4,32,1,'',8],
+ ['sens','pitch','Distancia entre sensores',2,20,.025,'mm',9.525],
+ ['sens','spot','Diámetro de lectura de cada sensor',1,10,.5,'mm',4],
+ ['sens','noise','Ruido de lectura',0,20,.5,'%',1.5],
+ ['pid','period','Período del loop',.5,20,.5,'ms',2],
+ ['pid','Kp','Kp',0,300,.5,'',45],
+ ['pid','Ki','Ki',0,100,.1,'',0],
+ ['pid','Kd','Kd',0,20,.05,'',.8],
+ ['pid','base','Velocidad base (BASE)',0,255,1,'PWM',150],
+ ['pid','max','PWM máximo (MAX)',0,255,1,'PWM',255],
+ ['track','lineW','Ancho de la línea',5,40,.5,'mm',19],
+ ['sens','mk','Sensores de marca: distancia al centro',50,130,1,'mm',85],
+ ['trc','vmap','V_MAPEO · velocidad del mapeo',.2,5,.05,'m/s',1],
+ ['trc','alat','A_LAT · aceleración lateral en curvas',2,80,.5,'m/s²',9],
+ ['trc','afre','A_FRENO · desaceleración',2,80,.5,'m/s²',7],
+ ['trc','aacc','A_ACEL · aceleración',2,80,.5,'m/s²',8],
+ ['trc','vtop','V_TOPE · velocidad máxima en rectas',.5,15,.05,'m/s',3.5],
+ ['trc','kv','KV · control de velocidad',0,400,5,'PWM/(m/s)',150],
+ ['trc','urec','UMBRAL_RECTA · giro máximo para que sea recta',1,45,1,'°',10],
+ ['trc','marg','MARGEN · empezar a frenar antes del final',0,400,10,'mm',40],
+ ['trc','erec','ESPERA_RECTA · mm rectos antes de acelerar',0,500,10,'mm',0],
+ ['trc','tau','TAU · respuesta del motor (sin encoders)',5,300,1,'ms',50],
+ ['trc','fms','FRENO_MS · reversa final por cada m/s (sin encoders)',0,200,5,'ms',40],
+ ['trc','gcal','GIRO_CAL · corrección del giro estimado (sin encoders)',50,150,1,'%',100],
+ ['trc','ffin','FRENO_FINAL · 1 = frenar a fondo después de la meta',0,1,1,'',1],
+ ['trc','dmeta','DIST_META · distancia para frenar después de la meta',200,900,10,'mm',600],
+ ['trc','kpa','KP_ALTO · Kp a V_TOPE (% del Kp)',20,200,5,'%',100],
+ ['trc','kda','KD_ALTO · Kd a V_TOPE (% del Kd)',20,300,5,'%',100],
+ ['trc','prio','PRIORIDAD_GIRO · corrección que se respeta siempre',0,100,5,'%',0],
+ ['trc','recorte','RECORTE · abrir las curvas: cuánto puede alejarse de la línea (0 = no)',0,40,1,'mm',0],
+ ['trc','segu','SEGURIDAD · usar la parte más cerrada de cada curva',0,100,5,'%',50],
+ ['strat','f1','FACTOR del intento 1',50,150,1,'%',100],
+ ['strat','f2','FACTOR del intento 2',50,150,1,'%',90],
+ ['strat','f3','FACTOR del intento 3',50,150,1,'%',105],
+ ['prac','fp','FACTOR en práctica',50,150,1,'%',100],
+];
+const DEFAULT={};DEFS.forEach(d=>DEFAULT[d[1]]=d[7]);
+const LDEF={...DEFAULT,track:'competencia',invert:false,m1:'mapeo',m2:'carrera',m3:'carrera'};
+const TDEF={...DEFAULT,rpm:3000,D:26,torque:1,mass:180,mu:1.6,wfrac:85,L:110,W:120,period:1,Kp:30,Ki:0,Kd:.9,base:0,track:'rt_clasica',invert:true,m1:'mapeo',m2:'carrera',m3:'carrera'};
+let mode='line',store={line:null,tracer:null,simple:null};
+const isTr=m=>m==='tracer'||m==='simple';
+let P={...LDEF};
+const modeDef=m=>isTr(m)?TDEF:LDEF,modeTpl=m=>m==='simple'?'simple':m==='tracer'?'tracer':'pid';
+
+/* ---------- plantillas de código ---------- */
+const TPL={
+pid:`// PID clásico para seguidor de línea
+// loop() se ejecuta cada "Período del loop" (pestaña PID).
+// Kp, Ki, Kd, BASE y MAX vienen de los deslizadores.
+
+let integral = 0;
+let lastError = 0;
+
+function setup() {
+  print('Listo con', NUM_SENSORS, 'sensores');
+}
+
+function loop() {
+  const pos = readLine();                 // 0 … (NUM_SENSORS-1)*1000
+  const error = (pos - CENTER) / 1000;    // + = línea a la derecha
+
+  integral = constrain(integral + error * dt, -20, 20);
+  const derivative = (error - lastError) / dt;
+  lastError = error;
+
+  const u = Kp * error + Ki * integral + Kd * derivative;
+
+  setMotors(constrain(BASE + u, -MAX, MAX),
+            constrain(BASE - u, -MAX, MAX));
+}
+`,
+curve:`// PID que baja la velocidad cuando el error es grande (curvas)
+
+let integral = 0, lastError = 0, curva = 0;
+
+function setup() {}
+
+function loop() {
+  const pos = readLine();
+  const error = (pos - CENTER) / 1000;
+
+  integral = constrain(integral + error * dt, -20, 20);
+  const derivative = (error - lastError) / dt;
+  lastError = error;
+
+  // filtro de primer orden del |error|
+  curva += (abs(error) - curva) * 0.03;
+  const vel = BASE * (1 - 0.45 * constrain(curva / 1.5, 0, 1));
+  plot(vel);
+
+  const u = Kp * error + Ki * integral + Kd * derivative;
+  setMotors(constrain(vel + u, -MAX, MAX),
+            constrain(vel - u, -MAX, MAX));
+}
+`,
+simple:`// tracer sin encoders v2 · ROBOTRACER SIN ENCODERS NI GIRÓSCOPO (reglamento de ロボトレース)
+// Solo usa: sensores de línea, sensores de marca (markerLeft / markerRight) y el tiempo (dt, millis()).
+// Funciona en un Arduino Nano + TB6612 + barra QTR analógica.
+//
+// CÓMO SABE DÓNDE ESTÁ SIN ENCODERS
+// · Tramo: cuenta las marcas izquierdas desde la largada.
+// · Velocidad estimada: el motor tarda TAU ms en llegar a la velocidad que pide el PWM:
+//     vEst += (PWM / 255 · VMAX − vEst) · dt / TAU
+// · Distancia estimada (odo): suma vEst · dt. En el mapeo, a velocidad constante, esto es casi exacto.
+// · Giro estimado: la diferencia de PWM entre ruedas hace girar al robot:
+//     giro/s = (PWM izq − PWM der) / 255 · VMAX / ANCHO_RUEDAS   (+ = izquierda)
+//   GIRO_CAL (%) lo corrige: en el robot real, ajustalo hasta que una curva de 90° mida 90°.
+// · Además guarda la SUMA DEL ERROR de cada tramo (+ = línea a la derecha, − = a la izquierda).
+//
+// Ajustes de la pestaña Tracer: V_MAPEO, A_LAT, A_FRENO, A_ACEL, V_TOPE, UMBRAL_RECTA, MARGEN, SEGURIDAD,
+// ESPERA_RECTA, FRENO_FINAL, FRENO_MS, DIST_META, KP_ALTO, KD_ALTO, PRIORIDAD_GIRO, TAU, GIRO_CAL, y por intento MODO y FACTOR.
+// (KV no se usa: sin encoders no hay velocidad medida para corregir.)
+
+let mapa = [];          // lo que midió el mapeo: { largo, giro, errorSuma, errorMedio, radio } por tramo
+let plan = [];
+let fase, modo, i, inicioTramo, inicioVuelta = 0, largoVuelta = 0, pend, ultimaMarca;
+let ang, vObj, lastError, metaDist, parado, frenoHasta;
+let odo, vEst, difEst, pwmL, pwmR;      // estimaciones sin encoders
+
+function setup() { print('Robot sin encoders · VMAX ' + VMAX.toFixed(2) + ' m/s'); }
+
+function start(n) {
+  fase = 'area'; i = 0; pend = null; ultimaMarca = -1000;
+  ang = 0; vObj = 0; parado = false; lastError = 0; frenoHasta = 0;
+  odo = 0; vEst = 0; difEst = 0; pwmL = 0; pwmR = 0;
+  // PRÁCTICA: si hay un mapa guardado de esta pista lo usa y va directo a la carrera
+  if (mapa.length === 0 && PRACTICA) { const m = mapaGuardado(); if (m) { mapa = m; print('Práctica: mapa guardado cargado (' + m.length + ' tramos)'); } }
+  modo = (MODO === 'carrera' && mapa.length > 0) ? 'carrera' : 'mapeo';
+  if (MODO === 'carrera' && mapa.length === 0) print('Intento ' + n + ': no hay mapa, primero mapeo.');
+  if (modo === 'carrera') { planificar(); largoVuelta = mapa.reduce((a, t) => a + t.largo, 0); }
+  print('Intento ' + n + ': ' + (modo === 'mapeo' ? 'mapeo a ' + V_MAPEO + ' m/s' : 'carrera al ' + Math.round(FACTOR * 100) + '%'));
+}
+
+function dist() { return odo; }
+
+let marcas = [], angLog = [], errSuma = 0, errN = 0, errTramos = [];
+function nuevoTramo() {
+  if (marcas.length) errTramos.push({ suma: errSuma, media: errN ? errSuma / errN : 0 });
+  errSuma = 0; errN = 0; marcas.push(dist());
+}
+function angEn(d) {
+  let k = 0; while (k < angLog.length - 1 && angLog[k + 1][0] <= d) k++;
+  return angLog[k][1];
+}
+function armarMapa() {
+  mapa = [];
+  for (let k = 0; k < marcas.length - 1; k++) {
+    const largo = marcas[k + 1] - marcas[k];
+    const giro = angEn(marcas[k + 1] + LARGO_SENSOR / 2) - angEn(marcas[k] + LARGO_SENSOR / 2);
+    const recta = abs(giro) < UMBRAL_RECTA;
+    let radio = 1e6;
+    if (!recta) {
+      const medio = largo / (abs(giro) * Math.PI / 180);
+      let pico = medio;
+      const d0 = marcas[k] + LARGO_SENSOR / 2, d1 = marcas[k + 1] + LARGO_SENSOR / 2;
+      for (let d = d0; d + 60 <= d1; d += 10) {
+        const g = abs(angEn(d + 60) - angEn(d)) * Math.PI / 180;
+        if (g > 0) pico = min(pico, 60 / g);
+      }
+      radio = max(100, medio + (pico - medio) * SEGURIDAD / 100);
+    }
+    const e = errTramos[k] || { suma: 0, media: 0 };
+    mapa.push({ largo: largo, giro: giro, errorSuma: e.suma, errorMedio: e.media, radio: radio });
+  }
+}
+
+function planificar() {
+  const aLat = A_LAT * FACTOR, vTope = V_TOPE * FACTOR;
+  plan = mapa.map(t => ({ largo: t.largo, giro: t.giro, errorSuma: t.errorSuma, errorMedio: t.errorMedio, radio: t.radio,
+    vmax: t.radio >= 1e6 ? vTope : min(vTope, sqrt(aLat * t.radio / 1000)) }));
+  let vSig = sqrt(2 * A_FRENO * DIST_META / 1000);
+  for (let k = plan.length - 1; k >= 0; k--) {
+    plan[k].vsalida = vSig;
+    plan[k].ventrada = min(plan[k].vmax, sqrt(vSig * vSig + 2 * A_FRENO * max(0, plan[k].largo - MARGEN) / 1000));
+    vSig = plan[k].ventrada;
+  }
+  publishMap(plan);
+}
+
+function marcaDerecha() {
+  if (fase === 'area') {
+    fase = 'vuelta'; i = 0; inicioTramo = dist(); inicioVuelta = dist();
+    if (modo === 'mapeo') { mapa = []; marcas = []; errTramos = []; angLog = [[dist(), ang]]; nuevoTramo(); }
+  } else if (fase === 'vuelta') {
+    if (modo === 'carrera' && dist() - inicioVuelta < 0.8 * largoVuelta) return;   // meta falsa
+    fase = 'frenando'; metaDist = dist();
+    if (modo === 'mapeo') nuevoTramo();
+  }
+}
+
+function marcaIzquierda() {
+  if (fase !== 'vuelta') return;
+  if (modo === 'mapeo') nuevoTramo();
+  // sin encoders la distancia es estimada: se acepta la marca pasado el 40 % del tramo, y se resincroniza
+  else if (dist() - inicioTramo > 0.4 * plan[i].largo) { i = min(i + 1, plan.length - 1); inicioTramo = dist(); }
+}
+
+function loop() {
+  // ---- estimaciones con lo que se mandó a los motores en el loop anterior ----
+  const k = dt / max(0.001, TAU / 1000);
+  vEst += ((pwmL + pwmR) / 2 / 255 * VMAX - vEst) * min(1, k);
+  difEst += ((pwmL - pwmR) / 255 * VMAX - difEst) * min(1, k);
+  odo += max(0, vEst) * dt * 1000;
+  ang += -difEst / (ANCHO_RUEDAS / 1000) * dt * 180 / Math.PI * GIRO_CAL / 100;   // + = izquierda
+
+  // ---- marcas ----
+  let ancho = 0;
+  for (const s of sensors) if (s > 500) ancho++;
+  const cruce = (markerLeft && markerRight) || ancho > NUM_SENSORS / 2;
+  if (!pend && (markerLeft || markerRight) && dist() - ultimaMarca > 60) pend = { lado: markerLeft ? 'L' : 'R', ok: true };
+  if (pend) {
+    if (cruce) pend.ok = false;
+    if (!markerLeft && !markerRight) {
+      if (pend.ok) { if (pend.lado === 'R') marcaDerecha(); else marcaIzquierda(); }
+      ultimaMarca = dist(); pend = null;
+    }
+  }
+
+  // ---- mapeo: rumbo de la pista = giro estimado + ángulo con que la barra ve la línea ----
+  const lineaMM = (readLine() - CENTER) / 1000 * PITCH;
+  const rumbo = ang - Math.atan2(lineaMM, LARGO_SENSOR) * 180 / Math.PI;
+  if (modo === 'mapeo' && fase !== 'area' && angLog.length && dist() - angLog[angLog.length - 1][0] >= 10) angLog.push([dist(), rumbo]);
+  if (modo === 'mapeo' && fase === 'frenando' && mapa.length === 0 && dist() - metaDist > LARGO_SENSOR + 20) {
+    armarMapa();
+    print('Mapa: ' + mapa.length + ' tramos');
+    publishMap(mapa);
+    guardarMapa(mapa);                          // queda guardado para practicar
+  }
+
+  // ---- velocidad objetivo ----
+  let v = V_MAPEO;
+  const pasarMeta = LARGO_SENSOR + 40;
+  if (fase === 'frenando') v = dist() - metaDist < pasarMeta ? vObj : 0;
+  else if (modo === 'carrera') {
+    if (fase === 'area') v = plan[0].ventrada;
+    else {
+      const t = plan[i], hecho = dist() - inicioTramo, resta = max(0, t.largo - MARGEN - hecho) / 1000;
+      let tope = t.vmax;
+      if (t.radio >= 1e6 && i > 0 && hecho < ESPERA_RECTA) tope = min(tope, plan[i - 1].vmax);
+      v = min(tope, sqrt(t.vsalida * t.vsalida + 2 * A_FRENO * resta));
+    }
+  }
+  if (v > vObj) vObj = min(v, vObj + A_ACEL * dt);
+  else vObj = max(v, vObj - A_FRENO * dt);
+  plot(vObj);
+
+  // ---- frenado final: reversa a fondo FRENO_MS ms por cada m/s de velocidad, después motores en corto ----
+  // (sin encoders no se sabe cuándo paró: si la reversa dura de más, el robot retrocede)
+  const fondo = FRENO_FINAL && fase === 'frenando' && dist() - metaDist >= pasarMeta && !parado;
+  if (fondo && frenoHasta === 0) frenoHasta = millis() + FRENO_MS * vEst;
+  if (fondo && millis() > frenoHasta) parado = true;
+  if (fase === 'frenando' && (parado || (!FRENO_FINAL && vObj === 0 && vEst < 0.05))) {
+    pwmL = pwmR = 0; setMotors(0, 0); return;
+  }
+
+  // ---- PWM: solo anticipación (no hay velocidad medida) ----
+  const base = 255 * vObj / VMAX;
+  const f = constrain((vEst - V_MAPEO) / max(0.1, V_TOPE - V_MAPEO), 0, 1);
+  const kp = Kp * (1 + (KP_ALTO / 100 - 1) * f), kd = Kd * (1 + (KD_ALTO / 100 - 1) * f);
+  const error = (readLine() - CENTER) / 1000;
+  const u = kp * error + kd * (error - lastError) / dt;
+  lastError = error;
+  if (modo === 'mapeo' && fase === 'vuelta') { errSuma += error; errN++; }
+  let b = base;
+  const reserva = abs(u) * PRIORIDAD_GIRO / 100;
+  if (abs(b) + reserva > MAX) b = sign(b) * max(0, MAX - reserva);
+  if (fondo) b = -max(0, MAX - abs(u));
+  pwmL = constrain(b + u, -MAX, MAX); pwmR = constrain(b - u, -MAX, MAX);
+  setMotors(pwmL, pwmR);
+}
+`,
+tracer:`// robotracer v9 · ROBOTRACER según el reglamento de ロボトレース (All Japan Micromouse Contest)
+// · 3 intentos en 3 minutos. Tiempo oficial: de la línea de largada a la de meta (1 m antes).
+// · Después de la meta hay que frenar y quedar quieto 2 s dentro del área de largada/meta.
+// · Marca DERECHA = largada y meta · marca IZQUIERDA = cambio de curvatura.
+// · Las variables de afuera (como "mapa") se conservan entre intentos, como la memoria del robot.
+//
+// ESTRATEGIA: entre marca y marca (largada-geo1, geo1-geo2, ...) mide el LARGO, cuánto GIRÓ
+// y la SUMA DEL ERROR de la línea (+ = la línea quedó a la derecha, - = a la izquierda).
+// Si giró menos de UMBRAL_RECTA es recta: va a V_TOPE y al final frena con pendiente A_FRENO
+// (MARGEN mm antes). En una recta recién acelera después de ESPERA_RECTA mm (deja salir de la curva). Si es curva: radio = largo / giro (ajustado con SEGURIDAD), y v = raíz(A_LAT · radio).
+//
+// Ajustes de la pestaña Tracer: V_MAPEO, A_LAT, A_FRENO, A_ACEL, V_TOPE, KV, UMBRAL_RECTA, MARGEN, SEGURIDAD, ESPERA_RECTA,
+// FRENO_FINAL (1 = después de la meta frena con los motores a fondo en reversa), DIST_META (mm para frenar tras la meta),
+// KP_ALTO, KD_ALTO (% de Kp y Kd a V_TOPE), PRIORIDAD_GIRO (% de la corrección que siempre se respeta aunque haya que bajar la velocidad),
+// RECORTE (mm): en la carrera abre las curvas como un auto de carrera (entra por afuera, toca adentro, sale por afuera)
+// sin que la línea salga de la barra. 0 = sigue la línea justo al medio.
+// y para cada intento MODO ('mapeo' o 'carrera') y FACTOR (multiplica A_LAT y V_TOPE). RUN = nº de intento.
+// Sensores: encoders() mm, gyro() °/s, speed() m/s, markerLeft, markerRight.
+
+let mapa = [];          // lo que midió el mapeo: { largo (mm), giro (°), radio (mm) } por tramo
+let plan = [];          // velocidades calculadas para la carrera
+let ruta = null;        // trazada recortada (RECORTE > 0): distancia s, desvío n (mm, + = izquierda) y velocidad v de cada punto
+let fase, modo, i, inicioTramo, inicioVuelta = 0, largoVuelta = 0, tramo, pend, ultimaMarca;
+let ang, vObj, lastError, metaDist, parado;
+
+function setup() { print('Robot encendido · VMAX ' + VMAX.toFixed(2) + ' m/s'); }
+
+// se llama al comienzo de cada intento
+function start(n) {
+  fase = 'area'; i = 0; pend = null; ultimaMarca = -1000;
+  ang = 0; vObj = 0; parado = false; lastError = 0;
+  // PRÁCTICA: si hay un mapa guardado de esta pista lo usa y va directo a la carrera
+  if (mapa.length === 0 && PRACTICA) { const m = mapaGuardado(); if (m) { mapa = m; print('Práctica: mapa guardado cargado (' + m.length + ' tramos)'); } }
+  modo = (MODO === 'carrera' && mapa.length > 0) ? 'carrera' : 'mapeo';
+  if (MODO === 'carrera' && mapa.length === 0) print('Intento ' + n + ': no hay mapa, primero mapeo.');
+  ruta = null;
+  if (modo === 'carrera') { planificar(); largoVuelta = mapa.reduce((a, t) => a + t.largo, 0); }
+  print('Intento ' + n + ': ' + (modo === 'mapeo' ? 'mapeo a ' + V_MAPEO + ' m/s' : 'carrera al ' + Math.round(FACTOR * 100) + '%'));
+}
+
+function dist() { const e = encoders(); return (e.left + e.right) / 2; }
+// Durante el mapeo se guarda el ángulo cada 10 mm y la distancia de cada marca.
+// El rumbo de la pista se estima con el giróscopo más el ángulo con que la barra ve la línea;
+// esa estimación corresponde a la mitad entre ruedas y sensores, por eso se corre LARGO_SENSOR / 2.
+let marcas = [], angLog = [], errSuma = 0, errN = 0, errTramos = [];
+function nuevoTramo() {
+  if (marcas.length) errTramos.push({ suma: errSuma, media: errN ? errSuma / errN : 0 });
+  errSuma = 0; errN = 0; marcas.push(dist());
+}
+function angEn(d) {                     // ángulo del cuerpo cuando había recorrido d mm
+  let k = 0; while (k < angLog.length - 1 && angLog[k + 1][0] <= d) k++;
+  return angLog[k][1];
+}
+// un tramo por cada par de marcas: largo, giro y radio
+function armarMapa() {
+  mapa = [];
+  for (let k = 0; k < marcas.length - 1; k++) {
+    const largo = marcas[k + 1] - marcas[k];
+    const giro = angEn(marcas[k + 1] + LARGO_SENSOR / 2) - angEn(marcas[k] + LARGO_SENSOR / 2);   // grados, + = izquierda
+    const recta = abs(giro) < UMBRAL_RECTA;
+    // radio medio = largo / giro. SEGURIDAD (%) lo mezcla con la parte más cerrada medida (ventanas de 60 mm):
+    // sirve cuando dos curvas seguidas mezclan sus giros, como en una S
+    let radio = 1e6;
+    if (!recta) {
+      const medio = largo / (abs(giro) * Math.PI / 180);
+      let pico = medio;
+      const d0 = marcas[k] + LARGO_SENSOR / 2, d1 = marcas[k + 1] + LARGO_SENSOR / 2;
+      for (let d = d0; d + 60 <= d1; d += 10) {
+        const g = abs(angEn(d + 60) - angEn(d)) * Math.PI / 180;
+        if (g > 0) pico = min(pico, 60 / g);
+      }
+      radio = max(100, medio + (pico - medio) * SEGURIDAD / 100);
+    }
+    const e = errTramos[k] || { suma: 0, media: 0 };
+    // forma del tramo: rumbo cada 10 mm respecto del comienzo (la usa el RECORTE para reconstruir la pista)
+    const d0 = marcas[k] + LARGO_SENSOR / 2, a0 = angEn(d0), rumbos = [];
+    for (let d = 0; d < largo; d += 10) rumbos.push(Math.round((angEn(d0 + d) - a0) * 10) / 10);
+    mapa.push({ largo: largo, giro: giro, errorSuma: e.suma, errorMedio: e.media, radio: radio, rumbos: rumbos });
+  }
+}
+
+// velocidad máxima de cada tramo y velocidad de entrada para llegar frenando al siguiente
+function planificar() {
+  const aLat = A_LAT * FACTOR, vTope = V_TOPE * FACTOR;
+  plan = mapa.map(t => ({ largo: t.largo, giro: t.giro, errorSuma: t.errorSuma, errorMedio: t.errorMedio, radio: t.radio,
+    vmax: t.radio >= 1e6 ? vTope : min(vTope, sqrt(aLat * t.radio / 1000)) }));
+  let vSig = sqrt(2 * A_FRENO * DIST_META / 1000);   // pasar la meta pudiendo frenar en DIST_META mm
+  for (let k = plan.length - 1; k >= 0; k--) {
+    plan[k].vsalida = vSig;
+    plan[k].ventrada = min(plan[k].vmax, sqrt(vSig * vSig + 2 * A_FRENO * max(0, plan[k].largo - MARGEN) / 1000));
+    vSig = plan[k].ventrada;
+  }
+  if (RECORTE > 0) ruta = armarTrazada(aLat, vTope);
+  publishMap(plan);
+}
+
+// TRAZADA RECORTADA
+// 1) reconstruye la forma de la pista con el mapa (el rumbo cada 10 mm que midió el mapeo, suavizado), un punto cada ~10 mm
+// 2) busca el camino más suave posible (curvatura mínima) que no se aleje más de RECORTE mm de la línea:
+//    cada punto se acomoda según sus vecinos, p = (4·(vecinos) − (segundos vecinos)) / 6, y se limita a ±RECORTE.
+//    Primero con vecinos lejanos (la forma general) y después cercanos (el detalle)
+// 3) mide la curvatura del camino nuevo y saca la velocidad de cada punto: v = raíz(A_LAT · radio), con frenado hacia atrás
+function armarTrazada(aLat, vTope) {
+  const lim = min(RECORTE, (NUM_SENSORS - 1) / 2 * PITCH - 1.5 * PITCH);   // la línea tiene que seguir bajo la barra (con sensor y medio de margen)
+  if (lim <= 0) return null;
+  // rumbo (°) de cada punto: el medido si el mapa lo tiene; si no, el giro repartido parejo en el tramo
+  const H = [], DS = [], seg0 = [];
+  let base = 0;
+  for (const t of mapa) {
+    const m = max(1, Math.round(t.largo / 10)), r = t.rumbos;
+    seg0.push(H.length);
+    for (let j = 0; j < m; j++) {
+      const f = j / m, q = r && r.length ? r[min(r.length - 1, Math.round(f * t.largo / 10))] * (r.length > 1 ? 1 : 0) : t.giro * f;
+      H.push(base + q); DS.push(t.largo / m);
+    }
+    base += t.giro;
+  }
+  H.push(base); DS.push(0);
+  const Hs = H.map((_, j) => { let a = 0, c = 0; for (let q = max(0, j - 4); q <= min(H.length - 1, j + 4); q++) { a += H[q]; c++; } return a / c; });
+  const cx = [], cy = [], hd = [];
+  let x = 0, y = 0;
+  for (let j = 0; j < Hs.length; j++) {
+    const h = Hs[j] * Math.PI / 180; cx.push(x); cy.push(y); hd.push(h);
+    x += DS[j] * Math.cos(h); y += DS[j] * Math.sin(h);
+  }
+  const N = cx.length, nx = hd.map(a => -Math.sin(a)), ny = hd.map(a => Math.cos(a)), n = new Array(N).fill(0);
+  const px = j => cx[j] + n[j] * nx[j], py = j => cy[j] + n[j] * ny[j];
+  for (const k of [40, 20, 10, 5, 2, 1]) for (let it = 0; it < 80; it++) for (let j = 2 * k; j < N - 2 * k; j++) {
+    const tx = (4 * (px(j - k) + px(j + k)) - px(j - 2 * k) - px(j + 2 * k)) / 6;
+    const ty = (4 * (py(j - k) + py(j + k)) - py(j - 2 * k) - py(j + 2 * k)) / 6;
+    n[j] = constrain((tx - cx[j]) * nx[j] + (ty - cy[j]) * ny[j], -lim, lim);
+  }
+  const s = [0], kap = new Array(N).fill(0), w = 3;
+  for (let j = 1; j < N; j++) s.push(s[j - 1] + Math.hypot(px(j) - px(j - 1), py(j) - py(j - 1)));
+  for (let j = w; j < N - w; j++) {
+    const a1 = Math.atan2(py(j) - py(j - w), px(j) - px(j - w)), a2 = Math.atan2(py(j + w) - py(j), px(j + w) - px(j));
+    let da = a2 - a1; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+    kap[j] = da / ((s[j + w] - s[j - w]) / 2);            // 1/mm
+  }
+  const v = kap.map(c => min(vTope, sqrt(aLat / max(1e-9, abs(c) * 1000))));
+  v[N - 1] = min(v[N - 1], sqrt(2 * A_FRENO * DIST_META / 1000));
+  for (let j = N - 2; j >= 0; j--) v[j] = min(v[j], sqrt(v[j + 1] * v[j + 1] + 2 * A_FRENO * (s[j + 1] - s[j]) / 1000));
+  // resumen por tramo, para la tabla del mapa
+  let txt = [];
+  for (let k = 0; k < plan.length; k++) {
+    const a = seg0[k], b = k + 1 < seg0.length ? seg0[k + 1] : N - 1;
+    let cm = 0, vm = vTope; for (let j = a; j <= b; j++) { cm = max(cm, abs(kap[j])); vm = min(vm, v[j]); }
+    plan[k].radioRecorte = cm > 1 / 3000 ? 1 / cm : 1e6;
+    plan[k].vmax = vm; plan[k].ventrada = v[a];
+    if (plan[k].radio < 1e6) txt.push(Math.round(plan[k].radio) + '→' + (plan[k].radioRecorte >= 1e6 ? 'recta' : Math.round(plan[k].radioRecorte)));
+  }
+  print('Recorte ±' + lim.toFixed(0) + ' mm · radios: ' + txt.join(' '));
+  return { s, n, v, seg0 };
+}
+// valor de una lista de la trazada a ss mm del comienzo (interpolado)
+function enRuta(lista, ss) {
+  const S = ruta.s; let a = 0, b = S.length - 1;
+  if (ss <= 0) return lista[0];
+  if (ss >= S[b]) return lista[b];
+  while (b - a > 1) { const m = (a + b) >> 1; if (S[m] <= ss) a = m; else b = m; }
+  return lista[a] + (lista[b] - lista[a]) * (ss - S[a]) / (S[b] - S[a] || 1);
+}
+
+function marcaDerecha() {               // largada o meta
+  if (fase === 'area') {
+    fase = 'vuelta'; i = 0; inicioTramo = dist(); inicioVuelta = dist();
+    if (modo === 'mapeo') { mapa = []; marcas = []; errTramos = []; angLog = [[dist(), ang]]; nuevoTramo(); }
+  } else if (fase === 'vuelta') {
+    // en carrera ya se sabe cuánto mide la vuelta: una marca derecha antes del 90 % es falsa
+    if (modo === 'carrera' && dist() - inicioVuelta < 0.9 * largoVuelta) return;
+    fase = 'frenando'; metaDist = dist();
+    if (modo === 'mapeo') nuevoTramo();
+  }
+}
+
+function marcaIzquierda() {             // cambio de curvatura
+  if (fase !== 'vuelta') return;
+  if (modo === 'mapeo') nuevoTramo();
+  // en carrera, una marca antes de la mitad del tramo es falsa (por ejemplo, la barra cruzada en una S)
+  else if (dist() - inicioTramo > 0.5 * plan[i].largo) { i = min(i + 1, plan.length - 1); inicioTramo = dist(); }
+}
+
+function loop() {
+  // marcas: se confirman al terminar de pasarlas. Si mientras estaba encima se vio el otro lado
+  // o la barra vio la línea muy ancha, era un cruce y se descarta
+  let ancho = 0;
+  for (const v of sensors) if (v > 500) ancho++;
+  const cruce = (markerLeft && markerRight) || ancho > NUM_SENSORS / 2;
+  if (!pend && (markerLeft || markerRight) && dist() - ultimaMarca > 60) pend = { lado: markerLeft ? 'L' : 'R', ok: true };
+  if (pend) {
+    if (cruce) pend.ok = false;
+    if (!markerLeft && !markerRight) {          // terminó de pasarla
+      if (pend.ok) { if (pend.lado === 'R') marcaDerecha(); else marcaIzquierda(); }
+      ultimaMarca = dist(); pend = null;
+    }
+  }
+
+  ang += gyro() * dt;        // ángulo acumulado con el giróscopo
+  // rumbo de la PISTA = rumbo del cuerpo (giróscopo) + ángulo con que la barra ve la línea
+  const lineaMM = (readLine() - CENTER) / 1000 * PITCH;          // + = línea a la derecha
+  const rumbo = ang - Math.atan2(lineaMM, LARGO_SENSOR) * 180 / Math.PI;
+  if (modo === 'mapeo' && fase !== 'area' && angLog.length && dist() - angLog[angLog.length - 1][0] >= 10) angLog.push([dist(), rumbo]);
+  // armar el mapa cuando el cuerpo ya pasó por la meta
+  if (modo === 'mapeo' && fase === 'frenando' && mapa.length === 0 && dist() - metaDist > LARGO_SENSOR + 20) {
+    armarMapa();
+    print('Mapa: ' + mapa.length + ' tramos');
+    publishMap(mapa);
+    guardarMapa(mapa);                          // queda guardado para practicar
+  }
+
+  // velocidad objetivo
+  let v = V_MAPEO;
+  // después de la meta: sigue hasta que pasa todo el cuerpo (ruedas + un poco), y frena dentro del área (1 m)
+  const pasarMeta = LARGO_SENSOR + 40;
+  if (fase === 'frenando') v = dist() - metaDist < pasarMeta ? vObj : 0;
+  else if (modo === 'carrera') {
+    if (fase === 'area') v = ruta ? ruta.v[0] : plan[0].ventrada;
+    else if (ruta) {
+      // con recorte: velocidad punto por punto de la trazada (MARGEN mm antes para frenar a tiempo)
+      const sR = ruta.s[ruta.seg0[i]] + dist() - inicioTramo;
+      v = min(enRuta(ruta.v, sR), enRuta(ruta.v, sR + MARGEN));
+    } else {
+      // rampa de frenado: llega al final del tramo (MARGEN mm antes) a la velocidad del siguiente
+      const t = plan[i], hecho = dist() - inicioTramo, resta = max(0, t.largo - MARGEN - hecho) / 1000;
+      // en una recta, los primeros ESPERA_RECTA mm sigue a la velocidad de la curva anterior
+      let tope = t.vmax;
+      if (t.radio >= 1e6 && i > 0 && hecho < ESPERA_RECTA) tope = min(tope, plan[i - 1].vmax);
+      v = min(tope, sqrt(t.vsalida * t.vsalida + 2 * A_FRENO * resta));
+    }
+  }
+  if (v > vObj) vObj = min(v, vObj + A_ACEL * dt);
+  else vObj = max(v, vObj - A_FRENO * dt);
+  plot(vObj);
+
+  // frenado a fondo: motores en reversa al máximo hasta casi parar; después PWM 0 (motor en corto, queda frenado)
+  const fondo = FRENO_FINAL && fase === 'frenando' && dist() - metaDist >= pasarMeta;
+  if (fondo && speed() < 0.15) parado = true;
+  if (fase === 'frenando' && (parado || (vObj === 0 && abs(speed()) < 0.05))) { setMotors(0, 0); return; }
+
+  // PWM: anticipación (v / VMAX) + corrección con la velocidad medida
+  const base = 255 * vObj / VMAX + KV * (vObj - speed());
+  // dirección: PD que cambia con la velocidad. A V_MAPEO o menos usa Kp y Kd de la pestaña PID;
+  // a V_TOPE usa KP_ALTO % y KD_ALTO % de esos valores, y en el medio interpola
+  const f = constrain((abs(speed()) - V_MAPEO) / max(0.1, V_TOPE - V_MAPEO), 0, 1);
+  const kp = Kp * (1 + (KP_ALTO / 100 - 1) * f), kd = Kd * (1 + (KD_ALTO / 100 - 1) * f);
+  // con recorte, el robot no quiere la línea en el medio de la barra sino corrida lo que diga la trazada
+  // en el punto de la pista donde está la barra (las marcas se miden con la barra, así que el mapa ya está en ese punto).
+  // + = robot a la izquierda de la línea = la línea se ve a la derecha
+  let objetivo = 0;
+  if (ruta && modo === 'carrera' && fase === 'vuelta') objetivo = enRuta(ruta.n, ruta.s[ruta.seg0[i]] + dist() - inicioTramo) / PITCH;
+  const error = (readLine() - CENTER) / 1000 - objetivo;
+  const u = kp * error + kd * (error - lastError) / dt;
+  lastError = error;
+  // suma del error en el tramo actual (en sensores; la barra mide justo donde están las marcas)
+  if (modo === 'mapeo' && fase === 'vuelta') { errSuma += error; errN++; }
+  // prioridad al giro: si base + corrección no entra en MAX, se baja la base para que entre
+  // al menos PRIORIDAD_GIRO % de la corrección (0 % = nunca se baja la base, 100 % = la corrección entra entera)
+  let b = base;
+  const reserva = abs(u) * PRIORIDAD_GIRO / 100;
+  if (abs(b) + reserva > MAX) b = sign(b) * max(0, MAX - reserva);
+  if (fondo) b = -max(0, MAX - abs(u));          // a fondo, pero dejando lugar para seguir la línea
+  setMotors(constrain(b + u, -MAX, MAX), constrain(b - u, -MAX, MAX));
+}
+`,
+bang:`// Control On/Off: lo más simple posible
+
+function setup() {}
+
+function loop() {
+  const pos = readLine();
+  if (pos < CENTER - 600)      setMotors(BASE * 0.2, BASE);   // línea a la izq
+  else if (pos > CENTER + 600) setMotors(BASE, BASE * 0.2);   // línea a la der
+  else                         setMotors(BASE, BASE);
+}
+`};
+
+/* ---------- pistas ---------- */
+function stadium(){const p=[],R=350,H=700;
+ for(let x=0;x<H;x+=10)p.push([x,0]);
+ for(let a=Math.PI/2;a>-Math.PI/2;a-=.02)p.push([H+R*Math.cos(a),-R+R*Math.sin(a)]);
+ for(let x=H;x>-H;x-=10)p.push([x,-2*R]);
+ for(let a=-Math.PI/2;a>-1.5*Math.PI;a-=.02)p.push([-H+R*Math.cos(a),-R+R*Math.sin(a)]);
+ for(let x=-H;x<0;x+=10)p.push([x,0]);return p}
+function param(f,n=900,t0=0){const p=[];for(let i=0;i<n;i++){const t=t0+i/n*2*Math.PI;p.push(f(t))}return p}
+const TRACKS={
+ competencia:{name:'Competencia',smooth:true,pts:[[0,0],[450,0],[900,0],[1250,40],[1450,260],[1420,520],[1150,640],[880,580],[640,660],[580,900],[780,1090],[1130,1130],[1400,1270],[1380,1530],[1050,1660],[550,1660],[150,1620],[-120,1430],[-80,1170],[140,960],[90,720],[-170,560],[-280,300],[-220,70]]},
+ ovalo:{name:'Óvalo',smooth:false,pts:stadium()},
+ sinuosa:{name:'Sinuosa',smooth:false,pts:param(t=>{const r=640+150*Math.sin(5*t);return[1.45*r*Math.cos(t),r*Math.sin(t)]},1200,-Math.PI/2)},
+ ocho:{name:'Ocho (cruce)',smooth:false,pts:param(t=>[950*Math.sin(t),520*Math.sin(2*t)],1200,.35)},
+ // Pistas robotrace reglamentarias: solo rectas y arcos (número = recta en mm, [radio, grados] = arco)
+ rt_ini:{name:'RT Inicial',seg:[1500,[400,90],300,[300,90],2350,[200,-90],[200,90],200,[300,90],700,[400,90],1250]},
+ rt_clasica:{name:'RT Clásica',seg:[1750,[400,90],300,[200,90],[200,-90],400,[300,-90],300,[350,180],1820.7,[250,90],500,[200,-180],500,[250,90],600,[250,-45],[250,45],300,[600,30],[300,60],1930.5,[200,90],200,[300,-45],[300,45],1250]},
+ rt_ocho:{name:'RT Ocho (cruce)',seg:[1500,[300,-90],600,[300,-90],3350,[300,-45],300,1284.9,[300,45],500,[200,60],[200,-60],800,[400,90],400,[150,90],2239.3,[250,-45],[250,45],[300,45],300,1148.5,[300,-45],1250]},
+ rectos:{name:'Ángulos de 90°',smooth:false,pts:[[600,0],[1200,0],[1200,400],[800,400],[800,800],[1400,800],[1400,1200],[0,1200],[0,700],[400,700],[400,350],[0,350],[0,0]]},
+};
+let custom=null; // puntos de control dibujados
+
+function catmull(c,per=24){const o=[],n=c.length;
+ for(let i=0;i<n;i++){const p0=c[(i-1+n)%n],p1=c[i],p2=c[(i+1)%n],p3=c[(i+2)%n];
+  for(let k=0;k<per;k++){const t=k/per,t2=t*t,t3=t2*t;
+   o.push([.5*(2*p1[0]+(-p0[0]+p2[0])*t+(2*p0[0]-5*p1[0]+4*p2[0]-p3[0])*t2+(-p0[0]+3*p1[0]-3*p2[0]+p3[0])*t3),
+           .5*(2*p1[1]+(-p0[1]+p2[1])*t+(2*p0[1]-5*p1[1]+4*p2[1]-p3[1])*t2+(-p0[1]+3*p1[1]-3*p2[1]+p3[1])*t3)])}}
+ return o}
+function resample(p,step=5){const o=[[p[0][0],p[0][1]]],n=p.length;let acc=0;
+ for(let i=0;i<n;i++){const a=p[i],b=p[(i+1)%n];let dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy);if(!L)continue;
+  let s=step-acc;while(s<=L){o.push([a[0]+dx*s/L,a[1]+dy*s/L]);s+=step}acc=L-(s-step)}
+ const f=o[o.length-1];if(Math.hypot(f[0]-o[0][0],f[1]-o[0][1])<step*.5)o.pop();return o}
+
+let T={};
+function buildTrack(){
+ const def=P.track==='custom'&&custom?{smooth:true,pts:custom}:TRACKS[P.track]||TRACKS.competencia;
+ let pts,chg=null;
+ if(def.seg)({pts,chg}=segTrack(def.seg));else pts=resample(def.smooth?catmull(def.pts):def.pts,5);
+ const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
+ const len=cum[cum.length-1]+Math.hypot(pts[0][0]-pts.at(-1)[0],pts[0][1]-pts.at(-1)[1]);
+ let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const[x,y]of pts){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)}
+ let marks=[];
+ if(chg){const gi=cum.findIndex(c=>c>=len-1000);
+  // reglamento: largada y meta a la DERECHA, cambios de curvatura a la IZQUIERDA
+  marks=[{i:0,side:-1,k:'Largada'},{i:gi,side:-1,k:'Meta'},...chg.map(i=>({i,side:1,k:''}))]}
+ T={pts,cum,len,x0,y0,x1,y1,rt:!!def.seg,marks,chg:chg||[]};raster();
+}
+// arma la línea desde la lista de tramos y devuelve los puntos de cambio de curvatura
+function segTrack(seg){
+ let x=0,y=0,h=0,prev=null;const pts=[[0,0]],chg=[];
+ for(const s of seg){const arc=Array.isArray(s),key=arc?s[0]+'|'+Math.sign(s[1]):'S';
+  if(prev!==null&&key!==prev)chg.push(pts.length-1);prev=key;
+  if(!arc){const n=Math.max(1,Math.round(s/5));for(let k=1;k<=n;k++)pts.push([x+Math.cos(h)*s*k/n,y+Math.sin(h)*s*k/n]);x+=Math.cos(h)*s;y+=Math.sin(h)*s}
+  else{const[r,ad]=s,a=ad*Math.PI/180,sg=Math.sign(a),cx=x-sg*r*Math.sin(h),cy=y+sg*r*Math.cos(h),n=Math.max(2,Math.round(Math.abs(a)*r/5));
+   for(let k=1;k<=n;k++){const hh=h+a*k/n;pts.push([cx+sg*r*Math.sin(hh),cy-sg*r*Math.cos(hh)])}h+=a;x=pts.at(-1)[0];y=pts.at(-1)[1]}}
+ if(Math.hypot(x,y)<4)pts.pop();
+ return{pts:pts.map(([a,b])=>[a,-b]),chg}}
+function raster(){
+ const m=180,bw=T.x1-T.x0+2*m,bh=T.y1-T.y0+2*m,sc=Math.min(1,3400/Math.max(bw,bh));
+ const w=Math.ceil(bw*sc),h=Math.ceil(bh*sc),c=document.createElement('canvas');c.width=w;c.height=h;
+ const g=c.getContext('2d'),bg=P.invert?'#111':'#fff',fg=P.invert?'#f4f4f4':'#111';
+ g.fillStyle=bg;g.fillRect(0,0,w,h);
+ g.setTransform(sc,0,0,sc,-(T.x0-m)*sc,-(T.y0-m)*sc);
+ g.beginPath();T.pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();
+ g.strokeStyle=fg;g.lineWidth=P.lineW;g.lineJoin='miter';g.miterLimit=4;g.stroke();
+ // marcas del reglamento: 19 × 80 mm, a 40 mm del borde de la línea, centradas sobre el punto
+ if(T.rt){const N=T.pts.length,o=P.lineW/2+40;g.fillStyle=fg;
+  for(const{i,side}of T.marks){const a=T.pts[(i-1+N)%N],b=T.pts[(i+1)%N],p=T.pts[i];
+   g.save();g.translate(p[0],p[1]);g.rotate(Math.atan2(b[1]-a[1],b[0]-a[0]));g.fillRect(-9.5,side>0?-o-80:o,19,80);g.restore()}}
+ const d=g.getImageData(0,0,w,h).data,lum=new Uint8Array(w*h);for(let i=0;i<w*h;i++)lum[i]=d[i*4];
+ Object.assign(T,{img:c,lum,w,h,sc,ox:T.x0-m,oy:T.y0-m,bgL:P.invert?17:255});
+}
+function lum(x,y){const fx=(x-T.ox)*T.sc-.5,fy=(y-T.oy)*T.sc-.5,ix=Math.floor(fx),iy=Math.floor(fy);
+ if(ix<0||iy<0||ix>=T.w-1||iy>=T.h-1)return T.bgL;
+ const ax=fx-ix,ay=fy-iy,i=iy*T.w+ix,L=T.lum;
+ return (L[i]*(1-ax)+L[i+1]*ax)*(1-ay)+(L[i+T.w]*(1-ax)+L[i+T.w+1]*ax)*ay}
+
+/* ---------- estado ---------- */
+let S={},prog=null,trail=[],tele=[],logBuf=[],logDirty=true;
+const DT=.00025; // paso de física: 0.25 ms
+function startPose(){
+ // en pistas robotrace la barra de sensores arranca 150 mm antes de la línea de largada (dentro del área)
+ const N=T.pts.length,k=(N-Math.round((P.L+(T.rt?150:0))/5)%N)%N,a=T.pts[k],b=T.pts[(k+3)%N],b0=T.pts[0];
+ const th=Math.atan2(b[1]-a[1],b[0]-a[0]);
+ // eje ubicado L mm detrás del inicio a lo largo de la pista
+ return{x:a[0],y:a[1],th:Math.atan2(b0[1]-a[1],b0[0]-a[0])||th}}
+// competencia robotrace: 3 intentos en 3 minutos; el programa conserva su memoria entre intentos
+let RT={n:0,list:[],clock:0,map:null};
+// mapas guardados por pista (práctica): sobreviven a Reiniciar y a cambios de código
+let savedMaps={};try{savedMaps=JSON.parse(localStorage.getItem('lfsim-mapas'))||{}}catch{}
+const trackSig=()=>P.track+':'+Math.round(T.len||0)+':'+mode;
+const practica=()=>!!P.prac&&isRT();
+function savedMapNow(){return savedMaps[trackSig()]||null}
+function storeMaps(){try{localStorage.setItem('lfsim-mapas',JSON.stringify(savedMaps))}catch{}}
+const isRT=()=>isTr(mode)&&T.rt;
+function reset(){
+ placeRobot();
+ try{prog=compile($('code').value);prog.setup&&prog.setup();hideMsg()}
+ catch(e){prog=null;logE(e);showMsg('Error en el código: '+e.message,true)}
+ RT={n:0,list:[],clock:0,map:null};renderMap();
+ if(isRT())beginAttempt();
+ renderRT();
+}
+function beginAttempt(){RT.n++;S.ph='area';
+ if(prog&&prog.start)try{prog.start(RT.n)}catch(e){logE(e);showMsg('Error en start(): '+e.message,true)}
+ renderRT()}
+function nextAttempt(){
+ if(!isRT())return;
+ if(!practica()&&(RT.n>=3||RT.clock>=180)){showMsg(RT.n>=3?'Ya usaste los 3 intentos. Tocá Reiniciar para empezar de nuevo.':'Se terminaron los 3 minutos.',true);return}
+ placeRobot();beginAttempt();hideMsg();running=true;syncRun()}
+function rtEnd(ok,why){
+ const n=RT.n;S.ph='done';S.stopped=ok?'':why;
+ RT.list.push({n,modo:practica()?(savedMapNow()||RT.map?'carrera':'mapeo'):P['m'+n],f:practica()?P.fp:P['f'+n],t:ok?S.tOf:null,why:ok?'':why});
+ running=false;syncRun();renderRT();
+ showMsg(ok?`Intento ${n}: ${S.tOf.toFixed(3)} s ✓ válido`:`Intento ${n}: sin tiempo, ${why}`,!ok);
+ if($('auto').checked&&(practica()||n<3&&RT.clock<180))setTimeout(()=>{if(S.ph==='done'&&RT.n===n)nextAttempt()},1500)}
+function rtCheck(sNow){
+ const L=T.len,goal=L-1000,v=Math.hypot(S.u,S.vy),d8=DT*8;
+ if(S.ph==='area'){if(S.prevS>L*.8&&sNow<L*.2){S.ph='run';S.t0=S.t;S.half=false;S.still=0}}
+ else if(S.ph==='run'){
+  if(sNow>L*.4&&sNow<L*.6)S.half=true;
+  if(S.half&&S.prevS<goal&&sNow>=goal){S.ph='goal';S.tOf=S.t-S.t0;S.still=0}
+  else{S.still=v<.01?S.still+d8:0;if(S.still>=2)rtEnd(false,'se quedó quieto 2 s en la pista')}}
+ else if(S.ph==='goal'){
+  if(S.prevS>L*.8&&sNow<L*.2)return rtEnd(false,'no se detuvo dentro del área de largada/meta');
+  S.still=v<.01?S.still+d8:0;
+  if(S.still>=2){if(sNow-P.L-P.D/2>=goal)rtEnd(true);else rtEnd(false,'no pasó la meta con todo el cuerpo')}}
+}
+function placeRobot(){
+ const p=startPose();
+ S={...p,u:0,vy:0,r:0,cmdL:0,cmdR:0,mL:0,mR:0,t:0,k:0,ctrl:1e9,sens:new Array(P.n).fill(0),lastPos:(P.n-1)*500,onLine:true,
+    encL:0,encR:0,wL:0,wR:0,sL:false,sR:false,mkL:false,mkR:false,idx:0,prevS:0,half:false,lapStart:0,laps:0,best:null,last:null,e:0,sq:0,cnt:0,lost:0,slip:false,skid:false,plot:null,stopped:'',ph:'',t0:0,tOf:null,still:0};
+ nearest(true);S.prevS=T.cum[S.idx];
+ trail=[];tele=[];
+}
+
+/* ---------- API del programa ---------- */
+function readLine(){
+ const n=P.n,s=S.sens;let sum=0,w=0,on=false;
+ for(let i=0;i<n;i++){const v=s[i];if(v>200)on=true;if(v>50){w+=v*i*1000;sum+=v}}
+ if(!on){S.onLine=false;return S.lastPos<(n-1)*500?0:(n-1)*1000}
+ S.onLine=true;return S.lastPos=w/sum}
+const api={readLine,
+ setMotors:(l,r)=>{S.cmdL=clamp(+l||0,-255,255);S.cmdR=clamp(+r||0,-255,255)},
+ constrain:clamp,map:(v,a,b,c,d)=>c+(v-a)*(d-c)/(b-a),abs:Math.abs,min:Math.min,max:Math.max,sign:Math.sign,sqrt:Math.sqrt,
+ millis:()=>Math.floor(S.t*1000),micros:()=>Math.floor(S.t*1e6),
+ print:(...a)=>log(a.map(v=>typeof v==='number'?+v.toFixed(4):String(v)).join(' ')),
+ plot:v=>{S.plot=+v},
+ encoders:()=>{if(mode==='simple')throw Error('este robot no tiene encoders (modo sin encoders)');return{left:Math.round(S.encL*10)/10,right:Math.round(S.encR*10)/10}},
+ speed:()=>{if(mode==='simple')throw Error('este robot no tiene encoders: speed() no existe');return(S.wL+S.wR)/2},
+ gyro:()=>{if(mode==='simple')throw Error('este robot no tiene giróscopo (modo sin encoders)');return S.r*180/Math.PI+gauss()*.3},
+ guardarMapa:a=>{if(!Array.isArray(a)||!a.length)return;savedMaps[trackSig()]={t:Date.now(),map:JSON.parse(JSON.stringify(a))};storeMaps();renderRT()},
+ mapaGuardado:()=>{const m=savedMapNow();return m?JSON.parse(JSON.stringify(m.map)):null},
+ publishMap:a=>{RT.map=Array.isArray(a)?a.map(o=>({largo:+o.largo,radio:+o.radio,giro:o.giro==null?null:+o.giro,errorSuma:o.errorSuma==null?null:+o.errorSuma,errorMedio:o.errorMedio==null?null:+o.errorMedio,vmax:o.vmax==null?null:+o.vmax,radioRecorte:o.radioRecorte==null?null:+o.radioRecorte,ventrada:o.ventrada==null?null:+o.ventrada})):null;renderMap()}};
+Object.defineProperties(api,{RUN:{get:()=>RT.n},PRACTICA:{get:practica},
+ MODO:{get:()=>practica()?(savedMapNow()?'carrera':'mapeo'):(P['m'+RT.n]||'mapeo')},FACTOR:{get:()=>practica()?P.fp/100:(P['f'+RT.n]||100)/100},
+ V_MAPEO:{get:()=>P.vmap},A_LAT:{get:()=>P.alat},A_FRENO:{get:()=>P.afre},A_ACEL:{get:()=>P.aacc},V_TOPE:{get:()=>P.vtop},KV:{get:()=>P.kv},LARGO_SENSOR:{get:()=>P.L},PITCH:{get:()=>P.pitch},UMBRAL_RECTA:{get:()=>P.urec},MARGEN:{get:()=>P.marg},SEGURIDAD:{get:()=>P.segu},ESPERA_RECTA:{get:()=>P.erec},KP_ALTO:{get:()=>P.kpa},KD_ALTO:{get:()=>P.kda},PRIORIDAD_GIRO:{get:()=>P.prio},FRENO_FINAL:{get:()=>P.ffin},TAU:{get:()=>P.tau},FRENO_MS:{get:()=>P.fms},GIRO_CAL:{get:()=>P.gcal},ANCHO_RUEDAS:{get:()=>P.W},DIST_META:{get:()=>P.dmeta},RECORTE:{get:()=>P.recorte||0},
+ markerLeft:{get:()=>S.mkL},markerRight:{get:()=>S.mkR},VMAX:{get:()=>P.rpm*Math.PI*P.D/60000},sensors:{get:()=>S.sens},onLine:{get:()=>S.onLine},Kp:{get:()=>P.Kp},Ki:{get:()=>P.Ki},Kd:{get:()=>P.Kd},
+ BASE:{get:()=>P.base},MAX:{get:()=>P.max},NUM_SENSORS:{get:()=>P.n},CENTER:{get:()=>(P.n-1)*500},dt:{get:()=>P.period/1000}});
+function compile(src){
+ const f=new Function('__api','with(__api){\n'+src+'\n;return{setup:typeof setup==="function"?setup:null,start:typeof start==="function"?start:null,loop:typeof loop==="function"?loop:null}}');
+ const r=f(api);if(!r.loop)throw Error('falta la función loop()');return r}
+function log(t){logBuf.push({t});if(logBuf.length>200)logBuf.splice(0,logBuf.length-200);logDirty=true}
+function logE(e){logBuf.push({t:'⚠ '+(e&&e.message||e),e:1});logDirty=true}
+
+/* ---------- sensores ---------- */
+let spare=null;function gauss(){if(spare!==null){const s=spare;spare=null;return s}let u=0,v=0;while(!u)u=Math.random();v=Math.random();const m=Math.sqrt(-2*Math.log(u));spare=m*Math.sin(2*Math.PI*v);return m*Math.cos(2*Math.PI*v)}
+function sensorXY(i){const c=Math.cos(S.th),s=Math.sin(S.th),yi=((P.n-1)/2-i)*P.pitch;return[S.x+c*P.L+s*yi,S.y+s*P.L-c*yi]}
+function readSensors(){
+ if(S.sens.length!==P.n)S.sens=new Array(P.n).fill(0);
+ const r=P.spot/2,k=r*.7;
+ for(let i=0;i<P.n;i++){const[x,y]=sensorXY(i);
+  const a=(lum(x,y)*2+lum(x+r,y)+lum(x-r,y)+lum(x,y+r)+lum(x,y-r)+lum(x+k,y+k)+lum(x-k,y-k)+lum(x+k,y-k)+lum(x-k,y+k))/(10*255);
+  let v=(P.invert?a:1-a)+gauss()*P.noise/100;S.sens[i]=Math.round(clamp(v,0,1)*1000)}
+ // sensores de marca a los costados de la barra (±P.mk mm)
+ const c=Math.cos(S.th),s=Math.sin(S.th),bx=S.x+c*P.L,by=S.y+s*P.L,mk=y=>{const a=lum(bx+s*y,by-c*y)/255;return(P.invert?a:1-a)>.5};
+ S.mkL=mk(P.mk);S.mkR=mk(-P.mk)}
+
+/* ---------- física ---------- */
+function phys(dt){
+ const m=P.mass/1000,rw=P.D/2000,W=P.W/1000,Ls=P.L/1000,g=9.81,fw=P.wfrac/100;
+ // la turbina de succión suma fuerza contra el piso sin sumar masa: más agarre, mismo peso para acelerar
+ const Wn=m*g+(P.fan||0),Nw=Wn*fw/2,Nf=Wn*(1-fw),Ts=P.torque*.0980665,w0=P.rpm*Math.PI/30;
+ const I=m*(W*W+Ls*Ls)/12+m*.0004;
+ const {u,vy,r}=S,vL=u-r*W/2,vR=u+r*W/2;
+ const mot=(d,v)=>clamp(Ts*(d-v/(w0*rw)),-Ts,Ts)/rw;
+ const Fmax=P.mu*Nw,crr=.02*Nw;
+ // rueda: si la fuerza del motor supera el agarre, la rueda patina y gira a la velocidad
+ // donde el torque del motor iguala a la fricción; la fricción apunta según el vector de deslizamiento
+ // rueda con inercia (rueda + reductor como masa equivalente): adherida mientras el motor no supere
+ // el agarre; si lo supera patina, y la fricción apunta según el vector de deslizamiento
+ const me=.02;
+ const wheel=(d,v,k)=>{const wk='w'+k,sk='s'+k;let ws=S[wk];
+  if(!S[sk]){const Fm=mot(d,v);if(Math.abs(Fm)<=Fmax){S[wk]=v;return[Fm,Math.sqrt(Fmax*Fmax-Fm*Fm),false,v]}S[sk]=true;ws=v+Math.sign(Fm)*1e-4}
+  const tq=clamp(Ts*(d-ws/(w0*rw)),-Ts,Ts)/rw,s0=ws-v,h=Math.hypot(s0,vy)||1e-9,F=Fmax*s0/h;
+  let wn=ws+(tq-F)/me*dt;if((wn-v)*s0<=0){S[sk]=false;wn=v}
+  S[wk]=wn;return[F,Fmax*Math.abs(vy)/h,true,wn]};
+ const [mL,aL,pL,wL]=wheel(S.mL/255,vL,'L'),[mR,aR,pR,wR]=wheel(S.mR/255,vR,'R');
+ S.slip=pL||pR;
+ // encoders: miden el giro de la rueda (si patina, cuentan de más)
+ S.encL+=wL*dt*1000;S.encR+=wR*dt*1000;
+ const FL=mL-crr*Math.tanh(vL/.01),FR=mR-crr*Math.tanh(vR/.01);
+ // patín / bolita delantera bajo los sensores
+ const sx=u,sy=vy+r*Ls,sp=Math.hypot(sx,sy),Fs=.25*Nf*Math.tanh(sp/.01);
+ const fsx=sp>1e-9?-Fs*sx/sp:0,fsy=sp>1e-9?-Fs*sy/sp:0;
+ // fuerza lateral en las ruedas (limitada por el círculo de fricción)
+ const need=m*(u*r-vy/dt)-fsy,avail=aL+aR;
+ const Fyw=clamp(need,-avail,avail);S.skid=Math.abs(need)>avail*1.0001&&Math.abs(u)>.05;
+ const Fx=FL+FR+fsx,Fy=Fyw+fsy,Mz=(FR-FL)*W/2+fsy*Ls;
+ S.u=u+(Fx/m+vy*r)*dt;S.vy=vy+(Fy/m-u*r)*dt;S.r=r+Mz/I*dt;
+ S.th-=S.r*dt;const c=Math.cos(S.th),s=Math.sin(S.th);
+ S.x+=(c*S.u+s*S.vy)*dt*1000;S.y+=(s*S.u-c*S.vy)*dt*1000;
+}
+function nearest(full){
+ const N=T.pts.length,c=Math.cos(S.th),s=Math.sin(S.th),bx=S.x+c*P.L,by=S.y+s*P.L;
+ let best=1e18,bi=S.idx;const R=full?N:70;
+ for(let k=full?0:-R;k<(full?N:R+1);k++){const i=full?k:((S.idx+k)%N+N)%N,p=T.pts[i],d=(p[0]-bx)**2+(p[1]-by)**2;if(d<best){best=d;bi=i}}
+ S.idx=bi;const p=T.pts[bi],a=T.pts[(bi-1+N)%N],b=T.pts[(bi+1)%N],tx=b[0]-a[0],ty=b[1]-a[1],tl=Math.hypot(tx,ty)||1;
+ S.e=((bx-p[0])*ty-(by-p[1])*tx)/tl;
+}
+function step(){
+ const per=P.period/1000;S.ctrl+=DT;
+ if(S.ctrl>=per-1e-9){S.ctrl=Math.min(S.ctrl-per,per);readSensors();S.plot=null;
+  if(prog){try{prog.loop()}catch(e){logE(e);showMsg('Error en loop(): '+e.message,true);running=false;syncRun();prog=null}}
+  S.mL=S.cmdL;S.mR=S.cmdR}
+ phys(DT);S.t+=DT;S.k++;if(isRT()&&S.ph!=='done')RT.clock+=DT;
+ if(S.k%8===0){nearest(false);const sNow=T.cum[S.idx];
+  if(isRT()){if(S.ph!=='done')rtCheck(sNow)}
+  else{if(sNow>T.len*.4&&sNow<T.len*.6)S.half=true;
+  if(S.half&&S.prevS>T.len*.8&&sNow<T.len*.2){const lap=S.t-S.lapStart;S.lapStart=S.t;S.laps++;S.last=lap;if(!S.best||lap<S.best)S.best=lap;S.half=false;S.sq=0;S.cnt=0}}
+  S.prevS=sNow;S.sq+=S.e*S.e;S.cnt++;
+  const lim=P.lineW/2+(P.n-1)*P.pitch/2+60;
+  if(Math.abs(S.e)>lim){S.lost+=DT*8;if(S.lost>1.2){if(isRT()){if(S.ph!=='done')rtEnd(false,'salió de la pista (コースアウト)')}else{S.stopped='El robot se salió de la pista. Tocá Reiniciar.';running=false;syncRun();showMsg(S.stopped,true)}}}else S.lost=0}
+ if(S.k%40===0){const v=Math.hypot(S.u,S.vy);
+  tele.push([S.t,S.mL,S.mR,S.e,S.plot,v]);if(tele.length>600)tele.shift();
+  trail.push([S.x,S.y,v]);if(trail.length>4000)trail.shift()}
+}
+
+/* ---------- dibujo ---------- */
+const cv=$('cv'),ctx=cv.getContext('2d'),ch=$('chart'),cx2=ch.getContext('2d');
+let cam={x:0,y:0,z:.3},follow=false,running=true,simSpeed=1,drawing=false,drawPts=null;
+let css={};function readCss(){const s=getComputedStyle(document.documentElement);css={ink:s.getPropertyValue('--ink').trim()||'#111',mute:s.getPropertyValue('--mute').trim()||'#777',field:s.getPropertyValue('--field').trim()||'#ddd',rule:s.getPropertyValue('--rule').trim()||'#ccc',bg:s.getPropertyValue('--bg').trim()||'#fff'}}
+// los colores light-dark() se resuelven a través de un elemento
+const probe=document.createElement('i');probe.style.display='none';document.body.append(probe);
+function col(v){probe.style.color=`var(${v})`;return getComputedStyle(probe).color}
+function readColors(){css={ink:col('--ink'),mute:col('--mute'),field:col('--field'),rule:col('--rule'),bg:col('--bg')}}
+function fit(){const w=cv.clientWidth,h=cv.clientHeight;cam.x=(T.x0+T.x1)/2;cam.y=(T.y0+T.y1)/2;cam.z=Math.min(w/(T.x1-T.x0+300),h/(T.y1-T.y0+300))}
+function draw(){
+ const dpr=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;
+ if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
+ if(follow){cam.x+=(S.x-cam.x)*.2;cam.y+=(S.y-cam.y)*.2}
+ ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=css.field;ctx.fillRect(0,0,cv.width,cv.height);
+ const z=cam.z*dpr;ctx.setTransform(z,0,0,z,cv.width/2-cam.x*z,cv.height/2-cam.y*z);
+ // tapete
+ ctx.fillStyle='rgba(0,0,0,.12)';ctx.fillRect(T.ox+10,T.oy+14,T.w/T.sc,T.h/T.sc);
+ ctx.imageSmoothingEnabled=true;ctx.drawImage(T.img,T.ox,T.oy,T.w/T.sc,T.h/T.sc);
+ // largada
+ const N=T.pts.length,p0=T.pts[0],p1=T.pts[2],ang=Math.atan2(p1[1]-p0[1],p1[0]-p0[0]);
+ if(!T.rt){ctx.save();ctx.translate(p0[0],p0[1]);ctx.rotate(ang);ctx.fillStyle='#e4002b';
+ ctx.fillRect(-3,-P.lineW/2-60,6,40);ctx.fillRect(-3,P.lineW/2+20,6,40);
+ ctx.font='bold 28px Archivo,sans-serif';ctx.fillText('Largada',10,-P.lineW/2-34);ctx.restore()}
+ // rastro
+ const vmax=P.rpm*Math.PI*P.D/60000||1;ctx.lineWidth=3/cam.z;ctx.lineCap='round';
+ const bk=Array.from({length:8},()=>[]);
+ for(let i=1;i<trail.length;i++){const a=trail[i-1],b=trail[i];if(Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])>200)continue;bk[Math.min(7,Math.floor(clamp(b[2]/vmax,0,1)*8))].push(a,b)}
+ bk.forEach((L,q)=>{if(!L.length)return;ctx.strokeStyle=`rgba(228,0,43,${.15+.11*q})`;ctx.beginPath();for(let j=0;j<L.length;j+=2){ctx.moveTo(L[j][0],L[j][1]);ctx.lineTo(L[j+1][0],L[j+1][1])}ctx.stroke()});
+ if(T.rt)drawRT();
+ drawRobot();
+ if(drawPts&&drawPts.length>1){ctx.strokeStyle='#e4002b';ctx.lineWidth=P.lineW;ctx.lineJoin='round';ctx.beginPath();drawPts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke()}
+}
+function drawRT(){
+ const N=T.pts.length,at=s=>{s=((s%T.len)+T.len)%T.len;let lo=0,hi=N-1;while(lo<hi){const md=(lo+hi)>>1;if(T.cum[md]<s)lo=md+1;else hi=md}const i=lo;const a=T.pts[(i-1+N)%N],b=T.pts[(i+1)%N];return[T.pts[i],Math.atan2(b[1]-a[1],b[0]-a[0])]};
+ // área de largada/meta (1000 × 400 mm) y líneas
+ const[g0,ag]=at(T.len-1000);ctx.save();ctx.translate(g0[0],g0[1]);ctx.rotate(ag);ctx.strokeStyle='rgba(228,0,43,.8)';ctx.lineWidth=2/cam.z;ctx.setLineDash([12,8]);ctx.strokeRect(0,-200,1000,400);ctx.setLineDash([]);
+ ctx.fillStyle='#e4002b';ctx.font='bold 34px Archivo,sans-serif';ctx.fillText('Meta',-80,-215);ctx.fillText('Largada',930,-215);ctx.restore();
+ // mapa planificado: color según la velocidad de cada tramo
+ const m=RT.map;if(!m||!m.length||m[0].vmax==null)return;
+ const vmx=Math.max(...m.map(t=>t.vmax));let s0=0;ctx.lineWidth=10;ctx.lineCap='butt';
+ for(const t of m){const q=t.vmax/vmx;ctx.strokeStyle=`hsla(${210-210*q},90%,55%,.75)`;ctx.beginPath();
+  for(let s=s0;s<=s0+t.largo;s+=20){const[p]=at(s);s===s0?ctx.moveTo(p[0],p[1]):ctx.lineTo(p[0],p[1])}ctx.stroke();s0+=t.largo}
+}
+function drawRobot(){
+ const W=P.W,L=P.L,D=P.D,wt=Math.max(8,Math.min(16,D*.32)),bar=(P.n-1)*P.pitch;
+ ctx.save();ctx.translate(S.x,S.y);ctx.rotate(S.th);
+ ctx.fillStyle='rgba(0,0,0,.16)';ctx.fillRect(-D/2-4,-W/2-wt/2+3,L+D/2+14,W+wt);
+ // chasis
+ ctx.fillStyle='#2a2d31';ctx.fillRect(-Math.max(18,D*.45),-W/2+wt/2+1,Math.max(36,D*.9),W-wt-2);
+ ctx.fillRect(0,-10,L,20);
+ // motores
+ ctx.fillStyle='#8a8f96';ctx.fillRect(-7,-W/2+wt/2+1,14,W*.28);ctx.fillRect(-7,W/2-wt/2-1-W*.28,14,W*.28);
+ // ruedas
+ ctx.fillStyle='#0b0b0b';ctx.fillRect(-D/2,-W/2-wt/2,D,wt);ctx.fillRect(-D/2,W/2-wt/2,D,wt);
+ ctx.fillStyle='#3a3a3a';for(const sgn of[-1,1])for(let k=-D/2+3;k<D/2-1;k+=4)ctx.fillRect(k,sgn*W/2-wt/2,1.4,wt);
+ if(S.slip){ctx.strokeStyle='#ffb000';ctx.lineWidth=2;ctx.strokeRect(-D/2,-W/2-wt/2,D,wt);ctx.strokeRect(-D/2,W/2-wt/2,D,wt)}
+ // placa de sensores
+ ctx.fillStyle='#173a63';ctx.fillRect(L-8,-bar/2-6,16,bar+12);
+ const rr=Math.max(1.5,Math.min(P.spot/2,P.pitch*.42));
+ for(let i=0;i<P.n;i++){const yy=-((P.n-1)/2-i)*P.pitch,v=(S.sens[i]||0)/1000;
+  ctx.fillStyle=`rgb(${60+195*v},${40*(1-v)+20},${40*(1-v)+20})`;ctx.beginPath();ctx.arc(L,yy,rr,0,7);ctx.fill()}
+ if(isTr(mode)){ctx.fillStyle='#173a63';ctx.fillRect(L-4,-P.mk-4,8,2*P.mk+8);
+  for(const[yy,on]of[[-P.mk,S.mkL],[P.mk,S.mkR]]){ctx.fillStyle=on?'#ffb000':'#555';ctx.beginPath();ctx.arc(L,yy,3.5,0,7);ctx.fill()}
+  const rr2=Math.max(1.5,Math.min(P.spot/2,P.pitch*.42));for(let i=0;i<P.n;i++){const yy=-((P.n-1)/2-i)*P.pitch,v=(S.sens[i]||0)/1000;ctx.fillStyle=`rgb(${60+195*v},${40*(1-v)+20},${40*(1-v)+20})`;ctx.beginPath();ctx.arc(L,yy,rr2,0,7);ctx.fill()}}
+ // patín
+ ctx.fillStyle='#c9ccd0';ctx.beginPath();ctx.arc(L-14,0,4,0,7);ctx.fill();
+ ctx.fillStyle='#e4002b';ctx.beginPath();ctx.moveTo(L*.55+10,0);ctx.lineTo(L*.55-6,-7);ctx.lineTo(L*.55-6,7);ctx.fill();
+ ctx.restore();
+}
+function drawChart(){
+ const dpr=devicePixelRatio||1,w=ch.clientWidth,h=ch.clientHeight;if(!w||!h)return;
+ if(ch.width!==Math.round(w*dpr)||ch.height!==Math.round(h*dpr)){ch.width=Math.round(w*dpr);ch.height=Math.round(h*dpr)}
+ const g=cx2;g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);
+ const pr=78,pw=w-pr,mid=h/2,amp=h/2-8;
+ g.strokeStyle=css.rule;g.lineWidth=1;g.beginPath();g.moveTo(0,mid);g.lineTo(pw,mid);g.moveTo(0,mid-amp);g.lineTo(pw,mid-amp);g.moveTo(0,mid+amp);g.lineTo(pw,mid+amp);g.stroke();
+ if(tele.length<2)return;
+ const t1=tele.at(-1)[0],t0=t1-6,X=t=>(t-t0)/6*pw;
+ const emax=Math.max(10,P.lineW/2+(P.n-1)*P.pitch/2);
+ const pl=tele.filter(r=>r[4]!=null),pmax=Math.max(1,...pl.map(r=>Math.abs(r[4])));
+ const vm=P.rpm*Math.PI*P.D/60000||1,tr=isTr(mode);
+ const series=[[1,css.ink,255,'PWM izq'],[2,'#e4002b',255,'PWM der'],[3,css.mute,emax,'error real'],[4,'#2f7de1',tr?vm:pmax,tr?'v objetivo':'plot()']].concat(tr?[[5,'#ffb000',vm,'v real']]:[]);
+ const ys=[];
+ for(const[k,c,sc,lab]of series){let started=false,last=null;g.strokeStyle=c;g.lineWidth=k===3?2:1.5;g.beginPath();
+  for(const r of tele){if(r[k]==null){started=false;continue}const x=X(r[0]),y=mid-r[k]/sc*amp;started?g.lineTo(x,y):g.moveTo(x,y);started=true;last=y}
+  g.stroke();if(last!=null)ys.push([last,c,lab])}
+ ys.sort((a,b)=>a[0]-b[0]);let prev=-99;g.font='12px Archivo,sans-serif';
+ for(const[y,c,lab]of ys){const yy=Math.max(y,prev+14);prev=yy;g.fillStyle=c;g.fillText(lab,pw+6,clamp(yy,10,h-3)+4)}
+ g.fillStyle=css.mute;g.fillText('±255 · ±'+emax.toFixed(0)+' mm'+(tr?' · '+vm.toFixed(1)+' m/s':''),4,11);
+}
+
+/* ---------- interfaz ---------- */
+function rowHTML(d){const[,k,lab,mn,mx,st,u]=d;return`<div class="prm"><label for="n-${k}">${lab}</label><span class="num"><input type="number" id="n-${k}" step="any" min="${mn}" max="${mx}"><em>${u}</em></span><input type="range" id="r-${k}" min="${mn}" max="${mx}" step="${st}" aria-label="${lab}"></div>`}
+for(const g of['robot','sens','pid','track','trc','strat','prac'])$('g-'+g).innerHTML=DEFS.filter(d=>d[0]===g).map(rowHTML).join('');
+function setUI(){for(const d of DEFS){const k=d[1];$('r-'+k).value=P[k];$('n-'+k).value=P[k]}$('invert').checked=!!P.invert;$('prac').checked=!!P.prac;
+ document.querySelectorAll('#presets button').forEach(b=>b.classList.toggle('on',b.dataset.k===P.track));buildBars();derived()}
+for(const d of DEFS){const k=d[1];
+ $('r-'+k).addEventListener('input',e=>{P[k]=+e.target.value;$('n-'+k).value=P[k];changed(k)});
+ $('n-'+k).addEventListener('change',e=>{let v=+e.target.value;if(!isFinite(v))v=P[k];v=clamp(v,d[3],d[4]);if(k==='n')v=Math.round(v);P[k]=v;e.target.value=v;$('r-'+k).value=v;changed(k)})}
+function changed(k){
+ if(k==='lineW'){raster()}
+ if(k==='n'){P.n=Math.round(P.n);S.sens=new Array(P.n).fill(0);S.lastPos=(P.n-1)*500;buildBars()}
+ derived();save()}
+function derived(){
+ const vmax=P.rpm*Math.PI*P.D/60000,m=P.mass/1000,Ts=P.torque*.0980665,rw=P.D/2000;
+ const ge=9.81+(P.fan||0)/m,aT=2*Ts/rw/m,aG=P.mu*ge*P.wfrac/100,bar=(P.n-1)*P.pitch;
+ const rmin=vmax*vmax/aG;
+ $('derived').innerHTML=`Velocidad máxima teórica <b>${vmax.toFixed(2)} m/s</b><br>Aceleración máxima <b>${Math.min(aT,aG).toFixed(1)} m/s²</b> · limitada por ${aT<aG?'el torque':'el agarre'}<br>Radio mínimo de curva a tope sin derrapar <b>${(rmin*1000).toFixed(0)} mm</b><br>Agarre máximo <b>${(aG/9.81).toFixed(2)} g</b> (${aG.toFixed(1)} m/s²)`+(P.fan>0?` · la turbina multiplica la fuerza contra el piso por <b>${(ge/9.81).toFixed(1)}</b>`:'');
+ $('sinfo').innerHTML=`Ancho útil de la barra <b>${bar.toFixed(1)} mm</b> (${P.n} sensores)<br>Ventana de detección ≈ <b>±${(bar/2+P.lineW/2).toFixed(0)} mm</b> desde el centro`+(isTr(mode)?'<br>Más 2 sensores de marca, a <b>±'+P.mk+' mm</b> del centro de la barra. Las marcas reglamentarias van de '+(P.lineW/2+40).toFixed(0)+' a '+(P.lineW/2+120).toFixed(0)+' mm'+(P.mk<P.lineW/2+40||P.mk>P.lineW/2+120?'<br><span class="warn">Con esa distancia los sensores de marca no pisan las marcas.</span>':''):'')+
+  (bar<P.lineW?`<br><span class="warn">La barra es más angosta que la línea: siempre verá negro.</span>`:'')+
+  (P.pitch>P.lineW?`<br><span class="warn">La separación supera el ancho de línea: la línea puede quedar entre dos sensores.</span>`:'');
+ $('tinfo').innerHTML=`Largo del recorrido <b>${(T.len/1000).toFixed(2)} m</b><br>Vuelta a velocidad máxima teórica <b>${(T.len/1000/Math.max(vmax,.01)).toFixed(2)} s</b>`+(isTr(mode)?'<br>Marcas: 1 de largada/meta (derecha) y <b>'+(T.marks.length-1)+'</b> de curvatura (izquierda)':'')+(P.track==='rectos'&&!isTr(mode)?'<br>Los ángulos de 90° piden bajar BASE (≈110) o frenar en las esquinas.':'');
+ if(isTr(mode)){const wt=Math.max(8,Math.min(16,P.D*.32)),len=P.L+P.D/2+8,wid=Math.max(P.W+wt,2*P.mk+8,(P.n-1)*P.pitch+12);
+  $('derived').innerHTML+=`<br>Tamaño aprox. <b>${len.toFixed(0)} × ${wid.toFixed(0)} mm</b> (reglamento: hasta 250 × 250 mm)`+(len>250||wid>250?'<br><span class="warn">Se pasa del tamaño reglamentario.</span>':'')}
+ $('cfg').value=JSON.stringify(P,null,1);
+}
+function buildBars(){$('bars').innerHTML='<i></i>'.repeat(P.n)}
+// QTR rápidos
+const QTR=[['QTR-8 (9.525 mm)',8,9.525],['QTR-HD-15 (4 mm)',15,4],['QTR-HD-31 (4 mm)',31,4],['QTR-HD-13 (8 mm)',13,8],['4 sensores',4,15],['32 sensores',32,4]];
+$('qtr').innerHTML=QTR.map((q,i)=>`<button data-i="${i}">${q[0]}</button>`).join('');
+$('qtr').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const q=QTR[b.dataset.i];P.n=q[1];P.pitch=q[2];setUI();changed('n')});
+// pistas
+function presetsHTML(){$('presets').innerHTML=Object.entries(TRACKS).filter(([k,t])=>!isTr(mode)||t.seg).map(([k,t])=>`<button data-k="${k}">${t.name}</button>`).join('')+(custom&&!isTr(mode)?'<button data-k="custom">Mi pista</button>':'')}
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;P.track=b.dataset.k;buildTrack();setUI();reset();fit();save()});
+$('invert').addEventListener('change',e=>{P.invert=e.target.checked;raster();save()});
+// pestañas
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+b.dataset.t))}));
+// controles
+function syncRun(){$('run').textContent=running?'Pausar':'Iniciar';$('run').classList.toggle('pri',running);$('run').classList.toggle('red',!running)}
+$('run').onclick=()=>{if(isRT()&&S.ph==='done'){if(practica()||RT.n<3&&RT.clock<180)nextAttempt();else reset();return}if(S.stopped){reset()}running=!running;syncRun()};
+// panel Tracer
+$('modes').innerHTML=[1,2,3].map(n=>`<label>Intento ${n}<select id="m-${n}"><option value="mapeo">Mapeo</option><option value="carrera">Carrera</option></select></label>`).join('');
+for(const n of[1,2,3])$('m-'+n).onchange=e=>{P['m'+n]=e.target.value;save();renderRT()};
+$('nextatt').onclick=()=>nextAttempt();
+$('prac').onchange=e=>{P.prac=e.target.checked;save();renderRT()};
+$('mapdel').onclick=()=>{delete savedMaps[trackSig()];storeMaps();renderRT()};
+function renderRT(){if(!$('atts'))return;
+ const left=Math.max(0,180-RT.clock),best=RT.list.filter(r=>r.t!=null).reduce((a,r)=>Math.min(a,r.t),Infinity);
+ const sm=savedMapNow();$('practinfo').innerHTML=sm?`Mapa guardado de esta pista: <b>${sm.map.length}</b> tramos (${new Date(sm.t).toLocaleString()}).`+(P.prac?' Cada intento va directo a la carrera con el FACTOR de práctica.':''):'Todavía no hay mapa guardado de esta pista: se guarda solo cuando termina un mapeo.';$('mapdel').disabled=!sm;
+ if(practica()){$('rtinfo').innerHTML=`<b>Práctica</b> · intento <b>${RT.n}</b> · sin límite de intentos ni de tiempo · mejor <b>${isFinite(best)?best.toFixed(3)+' s':'—'}</b>`}else
+ $('rtinfo').innerHTML=isRT()?`Intento <b>${RT.n}/3</b> · quedan <b>${Math.floor(left/60)}:${String(Math.floor(left%60)).padStart(2,'0')}</b> de los 3 minutos · mejor tiempo <b>${isFinite(best)?best.toFixed(3)+' s':'—'}</b>`:'Elegí una pista RT para competir.';
+ $('atts').innerHTML=RT.list.length?'<table class="t"><thead><tr><th>Intento</th><th>Modo</th><th>Resultado</th></tr></thead><tbody>'+RT.list.map(r=>`<tr><td>${r.n}</td><td>${r.modo==='carrera'?'Carrera '+r.f+' %':'Mapeo'}</td><td class="${r.t!=null?'ok':'bad'}">${r.t!=null?r.t.toFixed(3)+' s':'✗ '+r.why}</td></tr>`).join('')+'</tbody></table>':'';
+ $('nextatt').disabled=!(isRT()&&S.ph==='done'&&(practica()||RT.n<3&&RT.clock<180))}
+function renderMap(){const m=RT.map;
+ if(!m||!m.length){$('mapv').textContent='Todavía no hay mapa: lo arma el intento de mapeo.';return}
+ $('mapv').innerHTML=`<p>${m.length} tramos · ${(m.reduce((a,t)=>a+t.largo,0)/1000).toFixed(2)} m medidos de largada a meta.</p><div class="mapwrap"><table class="t"><thead><tr><th>#</th><th>Largo</th><th>Giro</th><th title="Suma del error de la línea en el tramo (+ derecha, − izquierda), y el promedio">Σ error · media</th><th>Radio</th><th>v máx</th><th>v entrada</th></tr></thead><tbody>`+
+  m.map((t,k)=>`<tr><td>${k}</td><td>${t.largo.toFixed(0)} mm</td><td>${t.giro!=null?t.giro.toFixed(0)+'°':'—'}</td><td>${t.errorSuma!=null?t.errorSuma.toFixed(0)+' · '+(t.errorMedio>=0?'+':'')+t.errorMedio.toFixed(2):'—'}</td><td>${t.radio>3000?'recta':t.radio.toFixed(0)+' mm'}${t.radioRecorte!=null&&t.radio<=3000?' → '+(t.radioRecorte>3000?'recta':t.radioRecorte.toFixed(0)):''}</td><td>${t.vmax!=null?t.vmax.toFixed(2):'—'}</td><td>${t.ventrada!=null?t.ventrada.toFixed(2):'—'}</td></tr>`).join('')+'</tbody></table></div>'}
+$('reset').onclick=()=>{reset();running=true;syncRun()};
+$('speed').onchange=e=>{simSpeed=+e.target.value};
+$('follow').onclick=()=>{follow=!follow;$('follow').classList.toggle('on',follow);if(follow)cam.z=Math.max(cam.z,.8)};
+$('fit').onclick=()=>{follow=false;$('follow').classList.remove('on');fit()};
+$('compile').onclick=()=>{save();reset();running=true;syncRun();log('Código cargado.')};
+$('clr').onclick=()=>{logBuf=[];logDirty=true};
+$('tplload').onclick=()=>{$('code').value=TPL[$('tpl').value];save()};
+$('code').addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();const t=e.target,s=t.selectionStart;t.setRangeText('  ',s,t.selectionEnd,'end')}});
+$('code').addEventListener('input',()=>save());
+$('cfgcopy').onclick=async()=>{try{await navigator.clipboard.writeText($('cfg').value);$('cfgcopy').textContent='Copiado'}catch{$('cfg').select()}setTimeout(()=>$('cfgcopy').textContent='Copiar',1500)};
+$('cfgapply').onclick=()=>{try{const o=JSON.parse($('cfg').value);for(const k in DEFAULT)if(typeof o[k]==='number')P[k]=clamp(o[k],...DEFS.find(d=>d[1]===k).slice(3,5));if(o.track&&(TRACKS[o.track]||o.track==='custom'&&custom))P.track=o.track;P.invert=!!o.invert;buildTrack();setUI();reset();fit();save()}catch(e){showMsg('JSON inválido: '+e.message,true)}};
+$('cfgdef').onclick=()=>{const t=P.track,iv=P.invert;P={...modeDef(mode),track:t,invert:iv};raster();setUI();reset();save()};
+let armT=0;
+$('restore').onclick=()=>{const b=$('restore');
+ if(!b.classList.contains('red')){b.classList.add('red');b.textContent='¿Seguro? Tocá de nuevo';clearTimeout(armT);armT=setTimeout(()=>{b.classList.remove('red');b.textContent='Restaurar original'},3500);return}
+ clearTimeout(armT);b.classList.remove('red');b.textContent='Restaurar original';
+ P={...modeDef(mode)};$('code').value=TPL[modeTpl(mode)];$('tpl').value=modeTpl(mode);$('speed').value='1';simSpeed=1;
+ follow=false;$('follow').classList.remove('on');buildTrack();setUI();reset();fit();running=true;syncRun();save();
+ logBuf=[];log('Todo volvió a los valores originales (tu pista dibujada sigue en “Mi pista”).')};
+function showMsg(t,err){const m=$('msg');m.textContent=t;m.className=err?'err':'';m.style.display='block'}
+function hideMsg(){$('msg').style.display='none'}
+// dibujar pista
+$('drawbtn').onclick=()=>{drawing=!drawing;$('drawbtn').classList.toggle('red',drawing);$('drawbtn').textContent=drawing?'Cancelar dibujo':'Dibujar pista propia';cv.classList.toggle('draw',drawing);
+ if(drawing){follow=false;$('follow').classList.remove('on');showMsg('Dibujá un recorrido cerrado sobre el área (mínimo 2 m).')}else{drawPts=null;hideMsg()}};
+function toWorld(e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left-r.width/2)/cam.z+cam.x,(e.clientY-r.top-r.height/2)/cam.z+cam.y]}
+let drag=null;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);if(drawing){drawPts=[toWorld(e)];return}drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y};cv.style.cursor='grabbing'});
+cv.addEventListener('pointermove',e=>{if(drawing&&drawPts){const p=toWorld(e),l=drawPts.at(-1);if(Math.hypot(p[0]-l[0],p[1]-l[1])>25)drawPts.push(p);return}
+ if(drag){if(Math.abs(e.clientX-drag.x)+Math.abs(e.clientY-drag.y)>3){follow=false;$('follow').classList.remove('on')}cam.x=drag.cx-(e.clientX-drag.x)/cam.z;cam.y=drag.cy-(e.clientY-drag.y)/cam.z}});
+cv.addEventListener('pointerup',()=>{cv.style.cursor='';drag=null;if(drawing&&drawPts){finishDraw()}});
+function finishDraw(){let L=0;for(let i=1;i<drawPts.length;i++)L+=Math.hypot(drawPts[i][0]-drawPts[i-1][0],drawPts[i][1]-drawPts[i-1][1]);
+ if(L<2000){showMsg(`Muy corta (${(L/1000).toFixed(2)} m). Probá de nuevo más grande o alejá el zoom.`,true);drawPts=null;return}
+ const ctrl=[drawPts[0]];for(const p of drawPts){const l=ctrl.at(-1);if(Math.hypot(p[0]-l[0],p[1]-l[1])>90)ctrl.push(p)}
+ if(ctrl.length>3&&Math.hypot(ctrl.at(-1)[0]-ctrl[0][0],ctrl.at(-1)[1]-ctrl[0][1])<60)ctrl.pop();
+ custom=ctrl.map(([x,y])=>[Math.round(x),Math.round(y)]);P.track='custom';drawPts=null;drawing=false;
+ $('drawbtn').classList.remove('red');$('drawbtn').textContent='Dibujar pista propia';cv.classList.remove('draw');
+ presetsHTML();buildTrack();setUI();reset();fit();save()}
+cv.addEventListener('wheel',e=>{e.preventDefault();const r=cv.getBoundingClientRect(),before=toWorld(e),f=Math.exp(-e.deltaY*.0015);cam.z=clamp(cam.z*f,.05,12);const after=toWorld(e);
+ if(!follow){cam.x+=before[0]-after[0];cam.y+=before[1]-after[1]}},{passive:false});
+
+/* ---------- guardado ---------- */
+function snap(){return{mode,store:{...store,[mode]:{P:{...P},code:$('code').value}},custom}}
+let saveT=0;function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem('lfsim-v1',JSON.stringify(snap()))}catch{}},300)}
+function loadMode(m){mode=m;$('mode').value=m;const s=store[m];P={...modeDef(m)};
+ if(s&&s.P)for(const k in s.P)if(k in P)P[k]=s.P[k];
+ if(P.track==='custom'&&!custom)P.track='competencia';
+ if(isTr(m)&&!(TRACKS[P.track]||{}).seg)P.track='rt_clasica';
+ let code=s&&typeof s.code==='string'&&s.code.trim()?s.code:TPL[modeTpl(m)];
+ // un programa de robotracer guardado de una versión anterior no sabe de intentos ni del reglamento: se cambia por el nuevo
+ const VER={tracer:/robotracer v9/,simple:/tracer sin encoders v2/};
+ if(VER[m]&&!VER[m].test(code)){try{localStorage.setItem('lfsim-'+m+'-viejo',code)}catch{}code=TPL[m];setTimeout(()=>log('Se cargó el programa nuevo de robotracer (el anterior era de otra versión).'),0)}
+ $('code').value=code;$('tpl').value=modeTpl(m);
+ document.body.classList.toggle('tracer',isTr(m));
+ for(const n of[1,2,3])$('m-'+n).value=P['m'+n]||'mapeo';
+ if(!isTr(m)&&document.querySelector('.tabs .trc.on'))document.querySelector('.tabs button').click()}
+$('mode').onchange=e=>{store[mode]={P:{...P},code:$('code').value};loadMode(e.target.value);presetsHTML();buildTrack();setUI();reset();fit();running=true;syncRun();save();
+ log(isTr(mode)?(mode==='simple'?'Modo robotracer sin encoders: solo sensores de línea, de marca y el tiempo.':'Modo robotracer: la vuelta 1 mapea, después corre con el mapa.'):'Modo seguidor de línea.')};
+function loadLS(){try{return JSON.parse(localStorage.getItem('lfsim-v1'))||{}}catch{return{}}}
+
+/* ---------- bucle principal ---------- */
+let lastTs=performance.now(),acc=0,uiT=0;
+function frame(ts){
+ const real=Math.min(.05,(ts-lastTs)/1000);lastTs=ts;
+ if(running&&T.pts){acc+=real*simSpeed;let guard=0;while(acc>=DT&&guard<2000){step();acc-=DT;guard++;if(!running)break}if(guard>=2000)acc=0}else acc=0;
+ draw();drawChart();
+ if(ts-uiT>100){uiT=ts;updUI()}
+ if(logDirty){logDirty=false;const o=$('out');o.innerHTML=logBuf.map(l=>`<div${l.e?' class="e"':''}></div>`).join('');[...o.children].forEach((d,i)=>d.textContent=logBuf[i].t);o.scrollTop=o.scrollHeight}
+ requestAnimationFrame(frame)}
+function updUI(){
+ const bars=$('bars').children;for(let i=0;i<bars.length;i++)bars[i].style.height=((S.sens[i]||0)/10)+'%';
+ $('poslbl').textContent=S.onLine?'pos '+Math.round(S.lastPos):'sin línea';
+ $('sv').textContent=Math.hypot(S.u,S.vy).toFixed(2)+' m/s';
+ const rt=isRT();$('lsl').textContent=rt?'Tiempo oficial':'Vuelta actual';$('lsb').textContent=rt?'Mejor tiempo':'Mejor vuelta';$('lsn').textContent=rt?'Intento':'Vueltas';
+ if(rt){const best=RT.list.filter(r=>r.t!=null).reduce((a,r)=>Math.min(a,r.t),Infinity);
+  $('sl').textContent=(S.ph==='run'?S.t-S.t0:S.tOf!=null?S.tOf:0).toFixed(2)+' s';$('sb').textContent=isFinite(best)?best.toFixed(2)+' s':'—';$('sn').textContent=practica()?RT.n:RT.n+'/3';renderRT()}
+ else{$('sl').textContent=(S.t-S.lapStart).toFixed(2)+' s';$('sb').textContent=S.best?S.best.toFixed(2)+' s':'—';$('sn').textContent=S.laps}
+ $('se').textContent=(S.cnt?Math.sqrt(S.sq/S.cnt):0).toFixed(1)+' mm';
+ const st=isRT()&&S.ph?({area:'En el área',run:'Corriendo',goal:'Frenando',done:S.stopped?'Sin tiempo':'Válido'}[S.ph]):S.stopped?'Afuera':!S.onLine?'Sin línea':S.skid?'Derrapa':S.slip?'Patina':'OK';
+ const se=$('ss');se.textContent=st;se.style.color=/^(OK|Corriendo|En el área|Frenando|Válido)$/.test(st)?'':'#e4002b';
+}
+
+/* ---------- arranque ---------- */
+function start(d){
+ const sv=d&&(d.P||d.store)?d:loadLS();
+ if(Array.isArray(sv.custom)&&sv.custom.length>3)custom=sv.custom;
+ if(sv.store){store={line:sv.store.line||null,tracer:sv.store.tracer||null,simple:sv.store.simple||null}}else if(sv.P)store.line={P:sv.P,code:sv.code};
+ loadMode(['tracer','simple'].includes(sv.mode)?sv.mode:'line');
+ readColors();presetsHTML();buildTrack();setUI();reset();
+ requestAnimationFrame(()=>{fit();requestAnimationFrame(frame)});
+ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',readColors);
+ new MutationObserver(readColors).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+}
+/* ---------- exportar a Arduino (Nano + TB6612FNG + QTR analógico) ---------- */
+function arduinoCode(){
+ const f=(x,d=3)=>(+x).toFixed(d),n=Math.min(P.n,8),vmax=P.rpm*Math.PI*P.D/60000;
+ const per=Math.max(2,P.period);
+ const head=`// ===================================================================
+// Exportado del simulador de seguidor de línea · ${new Date().toISOString().slice(0,10)}
+// Placa: Arduino Nano / Uno · Driver: TB6612FNG · Sensores: QTR analógico
+// Librería necesaria: QTRSensors de Pololu (Herramientas > Administrar bibliotecas)
+// ===================================================================
+#include <QTRSensors.h>
+${mode==='simple'?'#include <EEPROM.h>\n':''}
+// ---------- PINES: cambialos según cómo está cableado tu robot ----------
+#define PWMA 5     // motor IZQUIERDO (PWM)
+#define AIN1 7
+#define AIN2 8
+#define PWMB 6     // motor DERECHO (PWM)
+#define BIN1 9
+#define BIN2 10
+#define STBY 4
+#define BOTON 12   // pulsador a GND
+#define LED 13
+// Sensores de línea, de IZQUIERDA a DERECHA mirando el robot desde atrás
+const uint8_t SENSOR_PINS[] = {${['A0','A1','A2','A3','A4','A5','A6','A7'].slice(0,n).join(', ')}};
+const uint8_t NUM_SENSORS = ${n};
+#define LINEA_BLANCA ${P.invert?1:0}    // 1 = línea blanca sobre fondo negro (robotrace)
+#define INVERTIR_MOTOR_IZQ 0   // ponelo en 1 si ese motor gira al revés
+#define INVERTIR_MOTOR_DER 0
+`;
+ const common=`
+QTRSensors qtr;
+uint16_t sensorValues[8];
+const float dt = ${f(per/1000,4)};          // período del loop en segundos (${f(per,1)} ms)
+const unsigned long PERIODO_US = ${Math.round(per*1000)};
+const float CENTER = (NUM_SENSORS - 1) * 500.0;
+
+void motor(int pwm, uint8_t in1, uint8_t in2, uint8_t pwmPin, bool inv) {
+  if (inv) pwm = -pwm;
+  if (pwm > 0)      { digitalWrite(in1, HIGH); digitalWrite(in2, LOW);  analogWrite(pwmPin, pwm); }
+  else if (pwm < 0) { digitalWrite(in1, LOW);  digitalWrite(in2, HIGH); analogWrite(pwmPin, -pwm); }
+  else              { digitalWrite(in1, HIGH); digitalWrite(in2, HIGH); analogWrite(pwmPin, 255); } // 0 = freno (motor en corto)
+}
+// igual que setMotors(izq, der) del simulador: -255 … 255
+void setMotors(float l, float r) {
+  motor(constrain((int)l, -255, 255), AIN1, AIN2, PWMA, INVERTIR_MOTOR_IZQ);
+  motor(constrain((int)r, -255, 255), BIN1, BIN2, PWMB, INVERTIR_MOTOR_DER);
+}
+// igual que readLine() del simulador: 0 … (NUM_SENSORS-1)*1000, + = línea a la derecha del centro
+float readLine() {
+  return LINEA_BLANCA ? qtr.readLineWhite(sensorValues) : qtr.readLineBlack(sensorValues);
+}
+bool boton() { return digitalRead(BOTON) == LOW; }
+void esperarBoton() { while (!boton()) {} delay(30); while (boton()) {} delay(300); }
+
+void iniciarHardware() {
+  pinMode(PWMA, OUTPUT); pinMode(AIN1, OUTPUT); pinMode(AIN2, OUTPUT);
+  pinMode(PWMB, OUTPUT); pinMode(BIN1, OUTPUT); pinMode(BIN2, OUTPUT);
+  pinMode(STBY, OUTPUT); digitalWrite(STBY, HIGH);
+  pinMode(BOTON, INPUT_PULLUP); pinMode(LED, OUTPUT);
+  // ADC más rápido (prescaler 32 ≈ 28 µs por lectura) para que entre en el período del loop
+  ADCSRA = (ADCSRA & ~7) | 5;
+  qtr.setTypeAnalog();
+  qtr.setSensorPins(SENSOR_PINS, NUM_SENSORS);
+  qtr.setSamplesPerSensor(1);
+}
+// calibración: el robot gira sobre sí mismo pasando la barra por la línea
+void calibrar() {
+  digitalWrite(LED, HIGH);
+  for (int k = 0; k < 160; k++) {
+    int s = ((k / 20) % 2) ? 70 : -70;
+    setMotors(s, -s);
+    qtr.calibrate();
+    delay(10);
+  }
+  setMotors(0, 0);
+  digitalWrite(LED, LOW);
+}
+`;
+ if(mode==='line'){
+  return head+`
+// ---------- valores del simulador (pestaña PID) ----------
+float Kp = ${f(P.Kp)}, Ki = ${f(P.Ki)}, Kd = ${f(P.Kd)};
+float BASE = ${f(P.base,0)}, MAX_PWM = ${f(P.max,0)};
+`+common+`
+float integral = 0, lastError = 0;
+unsigned long tPrev;
+
+void setup() {
+  iniciarHardware();
+  esperarBoton();   // 1er toque: calibrar
+  calibrar();
+  esperarBoton();   // 2do toque: arrancar
+  tPrev = micros();
+}
+
+void loop() {
+  if (micros() - tPrev < PERIODO_US) return;
+  tPrev += PERIODO_US;
+  if (boton()) { setMotors(0, 0); while (1) {} }   // tocar el botón lo detiene
+
+  float error = (readLine() - CENTER) / 1000.0;     // en sensores, + = línea a la derecha
+  integral = constrain(integral + error * dt, -20, 20);
+  float derivative = (error - lastError) / dt;
+  lastError = error;
+  float u = Kp * error + Ki * integral + Kd * derivative;
+  setMotors(constrain(BASE + u, -MAX_PWM, MAX_PWM), constrain(BASE - u, -MAX_PWM, MAX_PWM));
+}
+`}
+ if(mode!=='simple')return null;
+ const md=k=>P['m'+k]==='carrera'?'true':'false';
+ return head+`#define MARCA_IZQ 2    // sensor de marca izquierdo (digital)
+#define MARCA_DER 3    // sensor de marca derecho (digital)
+#define MARCA_ACTIVA HIGH   // nivel que da el sensor de marca cuando está sobre la marca blanca
+
+// ---------- valores del simulador (pestañas PID, Tracer y Robot) ----------
+const float Kp = ${f(P.Kp)}, Kd = ${f(P.Kd)}, MAX_PWM = ${f(P.max,0)};
+const float VMAX = ${f(vmax)};          // m/s a PWM 255. MEDILO en tu robot (ver abajo)
+const float LARGO_SENSOR = ${f(P.L,1)}, ANCHO_RUEDAS = ${f(P.W,1)}, PITCH = ${f(P.pitch,3)};  // mm
+const float V_MAPEO = ${f(P.vmap,2)}, A_LAT = ${f(P.alat,2)}, A_FRENO = ${f(P.afre,2)}, A_ACEL = ${f(P.aacc,2)}, V_TOPE = ${f(P.vtop,2)};
+const float UMBRAL_RECTA = ${f(P.urec,1)}, MARGEN = ${f(P.marg,0)}, SEGURIDAD = ${f(P.segu,0)}, ESPERA_RECTA = ${f(P.erec,0)};
+const bool  FRENO_FINAL = ${P.ffin?'true':'false'};
+const float FRENO_MS = ${f(P.fms,0)}, DIST_META = ${f(P.dmeta,0)};
+const float KP_ALTO = ${f(P.kpa,0)}, KD_ALTO = ${f(P.kda,0)}, PRIORIDAD_GIRO = ${f(P.prio,0)};
+const float TAU = ${f(P.tau,0)}, GIRO_CAL = ${f(P.gcal,0)};
+const bool  CARRERA[3] = {${md(1)}, ${md(2)}, ${md(3)}};          // intento 1, 2, 3: false = mapeo
+const float FACTOR[3]  = {${f(P.f1/100,2)}, ${f(P.f2/100,2)}, ${f(P.f3/100,2)}};
+// CÓMO MEDIR VMAX: con PWM 150 fijo en recta, cronometrá 1 m (ya lanzado). VMAX = (1 / segundos) · 255 / 150.
+// CÓMO CALIBRAR GIRO_CAL: mapeá una pista con una curva de 90°, mirá el giro por el monitor serie y corregilo.
+// CÓMO CALIBRAR TAU: si el largo de las rectas medidas da corto al salir de las curvas, subí TAU.
+`+common+`
+// ---------- mapa (se guarda en la EEPROM) ----------
+#define MAXT 48
+float largoT[MAXT], radioT[MAXT], vmaxT[MAXT], vsalT[MAXT], vEnt0;
+uint8_t nT = 0;
+const uint16_t MAGIA = 0x5254;
+void guardarMapa() {
+  EEPROM.put(0, MAGIA); EEPROM.put(2, nT);
+  for (uint8_t k = 0; k < nT; k++) {
+    uint16_t l = (uint16_t)largoT[k], r = radioT[k] > 60000 ? 65535 : (uint16_t)radioT[k];
+    EEPROM.put(4 + k * 4, l); EEPROM.put(6 + k * 4, r);
+  }
+}
+bool cargarMapa() {
+  uint16_t m; EEPROM.get(0, m); if (m != MAGIA) return false;
+  EEPROM.get(2, nT); if (nT == 0 || nT > MAXT) { nT = 0; return false; }
+  for (uint8_t k = 0; k < nT; k++) {
+    uint16_t l, r; EEPROM.get(4 + k * 4, l); EEPROM.get(6 + k * 4, r);
+    largoT[k] = l; radioT[k] = (r == 65535) ? 1e6 : r;
+  }
+  return true;
+}
+
+// ---------- estado ----------
+uint8_t RUN = 0;          // 1, 2, 3
+bool carrera;
+float factor;
+enum { AREA, VUELTA, FRENANDO, PARADO } fase;
+uint8_t i;
+float inicioTramo, inicioVuelta, largoVuelta, ultimaMarca, metaDist;
+char pend; bool pendOk;
+float ang, vObj, lastError, odo, vEst, difEst, pwmL, pwmR;
+unsigned long frenoHasta;
+// mapeo en línea (en el simulador se guarda todo; acá no entra en 2 KB de RAM)
+float marcasD[MAXT + 1]; uint8_t nMarcas;
+float rb[7]; uint8_t rbN, rbPos; float ultimoLog, rumboIni, pico; uint8_t jLog; bool logIni;
+float errSuma; uint16_t errN; float errSegs[MAXT];
+
+void planificar() {
+  float aLat = A_LAT * factor, vTope = V_TOPE * factor;
+  largoVuelta = 0;
+  for (uint8_t k = 0; k < nT; k++) {
+    vmaxT[k] = radioT[k] >= 1e6 ? vTope : min(vTope, sqrt(aLat * radioT[k] / 1000.0));
+    largoVuelta += largoT[k];
+  }
+  float vSig = sqrt(2 * A_FRENO * DIST_META / 1000.0);
+  for (int k = nT - 1; k >= 0; k--) {
+    vsalT[k] = vSig;
+    vSig = min(vmaxT[k], sqrt(vSig * vSig + 2 * A_FRENO * max(0.0, largoT[k] - MARGEN) / 1000.0));
+  }
+  vEnt0 = vSig;   // velocidad de entrada al tramo 0
+}
+float ventrada0() { return vEnt0; }
+
+void cerrarTramo(uint8_t j, float giro) {
+  float largo = marcasD[j + 1] - marcasD[j];
+  float radio = 1e6;
+  if (fabs(giro) >= UMBRAL_RECTA) {
+    float medio = largo / (fabs(giro) * PI / 180.0);
+    float picoR = pico > 0 ? 60.0 / (pico * PI / 180.0) : medio;
+    radio = max(100.0, medio + (min(picoR, medio) - medio) * SEGURIDAD / 100.0);
+  }
+  largoT[j] = largo; radioT[j] = radio;
+  Serial.print(j); Serial.print('\\t'); Serial.print(largo, 0); Serial.print(F(" mm\\t"));
+  Serial.print(giro, 0); Serial.print(F(" grados\\terror ")); Serial.print(errSegs[j], 0);
+  Serial.print('\\t'); if (radio >= 1e6) Serial.println(F("recta")); else { Serial.print(radio, 0); Serial.println(F(" mm")); }
+}
+
+void empezarIntento() {
+  RUN++;
+  carrera = CARRERA[RUN - 1] && nT > 0;
+  factor = FACTOR[RUN - 1];
+  fase = AREA; i = 0; pend = 0; ultimaMarca = -1000;
+  ang = 0; vObj = 0; lastError = 0; frenoHasta = 0;
+  odo = 0; vEst = 0; difEst = 0; pwmL = pwmR = 0;
+  if (carrera) planificar();
+  Serial.print(F("Intento ")); Serial.print(RUN); Serial.println(carrera ? ": carrera" : ": mapeo");
+}
+
+void marcaDerecha() {
+  if (fase == AREA) {
+    fase = VUELTA; i = 0; inicioTramo = odo; inicioVuelta = odo;
+    if (!carrera) { nMarcas = 0; marcasD[nMarcas++] = odo; errSuma = 0; errN = 0; jLog = 0; logIni = false; rbN = 0; pico = 0; ultimoLog = odo; }
+  } else if (fase == VUELTA) {
+    if (carrera && odo - inicioVuelta < 0.8 * largoVuelta) return;   // meta falsa
+    fase = FRENANDO; metaDist = odo;
+    if (!carrera && nMarcas <= MAXT) { errSegs[nMarcas - 1] = errSuma; marcasD[nMarcas++] = odo; }
+  }
+}
+void marcaIzquierda() {
+  if (fase != VUELTA) return;
+  if (!carrera) { if (nMarcas <= MAXT) { errSegs[nMarcas - 1] = errSuma; errSuma = 0; marcasD[nMarcas++] = odo; } }
+  else if (odo - inicioTramo > 0.4 * largoT[i]) { if (i < nT - 1) i++; inicioTramo = odo; }
+}
+
+unsigned long tPrev;
+void setup() {
+  Serial.begin(115200);
+  iniciarHardware();
+  if (boton()) { EEPROM.put(0, (uint16_t)0); Serial.println(F("Mapa borrado")); while (boton()) {} }  // botón apretado al prender: borra el mapa
+  if (cargarMapa()) Serial.println(F("Mapa cargado de la EEPROM"));
+  esperarBoton();   // 1er toque: calibrar
+  calibrar();
+}
+
+void loop() {
+  // entre intentos: el botón arranca el siguiente (hasta 3)
+  if (RUN == 0 || fase == PARADO) {
+    setMotors(0, 0);
+    if (RUN >= 3) return;
+    esperarBoton();
+    empezarIntento();
+    tPrev = micros();
+    return;
+  }
+  if (micros() - tPrev < PERIODO_US) return;
+  tPrev += PERIODO_US;
+
+  // ---- estimaciones con lo que se mandó a los motores en el loop anterior ----
+  float k = min(1.0, dt / max(0.001, TAU / 1000.0));
+  vEst += ((pwmL + pwmR) / 2 / 255 * VMAX - vEst) * k;
+  difEst += ((pwmL - pwmR) / 255 * VMAX - difEst) * k;
+  odo += max(0.0, vEst) * dt * 1000;
+  ang += -difEst / (ANCHO_RUEDAS / 1000.0) * dt * 180 / PI * GIRO_CAL / 100;
+
+  // ---- línea y marcas ----
+  float pos = readLine();
+  uint8_t ancho = 0;
+  for (uint8_t s = 0; s < NUM_SENSORS; s++) {
+    uint16_t v = LINEA_BLANCA ? 1000 - sensorValues[s] : sensorValues[s];
+    if (v > 500) ancho++;
+  }
+  bool mL = digitalRead(MARCA_IZQ) == MARCA_ACTIVA, mR = digitalRead(MARCA_DER) == MARCA_ACTIVA;
+  bool cruce = (mL && mR) || ancho > NUM_SENSORS / 2;
+  if (!pend && (mL || mR) && odo - ultimaMarca > 60) { pend = mL ? 'L' : 'R'; pendOk = true; }
+  if (pend) {
+    if (cruce) pendOk = false;
+    if (!mL && !mR) {
+      if (pendOk) { if (pend == 'R') marcaDerecha(); else marcaIzquierda(); }
+      ultimaMarca = odo; pend = 0;
+    }
+  }
+  float error = (pos - CENTER) / 1000.0;
+
+  // ---- mapeo en línea: giro de cada tramo, corrido LARGO_SENSOR/2 ----
+  if (!carrera && fase != AREA && odo - ultimoLog >= 10) {
+    ultimoLog = odo;
+    float rumbo = ang - atan2(error * PITCH, LARGO_SENSOR) * 180 / PI;
+    if (!logIni && odo >= marcasD[0] + LARGO_SENSOR / 2) { logIni = true; rumboIni = rumbo; }
+    if (logIni) {
+      while (jLog + 1 < nMarcas && odo >= marcasD[jLog + 1] + LARGO_SENSOR / 2) {
+        cerrarTramo(jLog, rumbo - rumboIni);
+        rumboIni = rumbo; pico = 0; rbN = 0; jLog++;
+      }
+      if (rbN >= 6) pico = max(pico, fabs(rumbo - rb[(rbPos + 1) % 7]));
+      rbPos = (rbPos + 1) % 7; rb[rbPos] = rumbo; if (rbN < 7) rbN++;
+    }
+    if (fase == FRENANDO && jLog + 1 >= nMarcas && nT == 0) {
+      nT = jLog; guardarMapa();
+      Serial.print(F("Mapa: ")); Serial.print(nT); Serial.println(F(" tramos (guardado)"));
+    }
+  }
+
+  // ---- velocidad objetivo ----
+  float v = V_MAPEO;
+  float pasarMeta = LARGO_SENSOR + 40;
+  if (fase == FRENANDO) v = (odo - metaDist < pasarMeta) ? vObj : 0;
+  else if (carrera) {
+    if (fase == AREA) v = ventrada0();
+    else {
+      float hecho = odo - inicioTramo, resta = max(0.0, largoT[i] - MARGEN - hecho) / 1000.0;
+      float tope = vmaxT[i];
+      if (radioT[i] >= 1e6 && i > 0 && hecho < ESPERA_RECTA) tope = min(tope, vmaxT[i - 1]);
+      v = min(tope, sqrt(vsalT[i] * vsalT[i] + 2 * A_FRENO * resta));
+    }
+  }
+  if (v > vObj) vObj = min(v, vObj + A_ACEL * dt);
+  else vObj = max(v, vObj - A_FRENO * dt);
+
+  // ---- frenado final ----
+  bool fondo = FRENO_FINAL && fase == FRENANDO && odo - metaDist >= pasarMeta;
+  if (fondo && frenoHasta == 0) frenoHasta = millis() + (unsigned long)(FRENO_MS * vEst);
+  if (fase == FRENANDO && ((fondo && millis() > frenoHasta) || (!FRENO_FINAL && vObj == 0 && vEst < 0.05))) {
+    pwmL = pwmR = 0; setMotors(0, 0); fase = PARADO;   // motores en corto: queda frenado
+    if (!carrera && nT == 0) { nT = jLog; guardarMapa(); }
+    return;
+  }
+
+  // ---- PWM ----
+  float base = 255 * vObj / VMAX;
+  float fv = constrain((vEst - V_MAPEO) / max(0.1, V_TOPE - V_MAPEO), 0, 1);
+  float kp = Kp * (1 + (KP_ALTO / 100 - 1) * fv), kd = Kd * (1 + (KD_ALTO / 100 - 1) * fv);
+  float u = kp * error + kd * (error - lastError) / dt;
+  lastError = error;
+  if (!carrera && fase == VUELTA) { errSuma += error; errN++; }
+  float b = base, reserva = fabs(u) * PRIORIDAD_GIRO / 100;
+  if (fabs(b) + reserva > MAX_PWM) b = (b < 0 ? -1 : 1) * max(0.0, MAX_PWM - reserva);
+  if (fondo) b = -max(0.0, MAX_PWM - fabs(u));
+  pwmL = constrain(b + u, -MAX_PWM, MAX_PWM); pwmR = constrain(b - u, -MAX_PWM, MAX_PWM);
+  setMotors(pwmL, pwmR);
+}
+`}
+function showArduino(){const c=arduinoCode(),box=$('ino');
+ if(!c){box.value='// El robotracer con encoders todavía no se exporta.\n// Usá el modo "Robotracer sin encoders" o "Seguidor de línea".';return}
+ box.value=c;
+ const warn=[];if(P.n>8)warn.push('El Nano tiene 8 entradas analógicas: se exportan 8 sensores (en el simulador usás '+P.n+'). Probá el simulador con 8 antes de pasarlo al robot.');
+ if(P.period<2)warn.push('Período de '+P.period+' ms: en el Nano se exporta con 2 ms (leer 8 sensores + cálculos no entra en menos).');
+ if(P.fan>0)warn.push('El simulador tiene turbina de '+P.fan+' N: tu robot real tiene que tener una igual para usar estos valores.');
+ if(mode==='line'&&(P.code||'').length===0){}
+ warn.push('Se exporta la plantilla del modo, con tus valores. Si cambiaste el código del simulador, esos cambios no se traducen solos.');
+ $('inowarn').innerHTML=warn.map(w=>'· '+w).join('<br>')}
+
+$('inogen').onclick=()=>showArduino();
+$('inocopy').onclick=async()=>{try{await navigator.clipboard.writeText($('ino').value);$('inocopy').textContent='Copiado'}catch{$('ino').select()}setTimeout(()=>$('inocopy').textContent='Copiar',1500)};
+// descarga del .ino: dentro de Claude se usa la capacidad "downloads"; si no está disponible se oculta el botón
+let dlCap=null;$('inodl').style.display='none';
+if(window.claude&&window.claude.use)window.claude.use('downloads').then(d=>{dlCap=d;if(d)$('inodl').style.display=''}).catch(()=>{});
+$('inodl').onclick=async()=>{if(!dlCap)return;if(!$('ino').value)showArduino();
+ try{await dlCap.save({filename:(mode==='simple'?'robotracer_sin_encoders':'seguidor_pid')+'.ino',data:$('ino').value})}catch(e){$('inowarn').textContent='No se pudo descargar: copiá el código con el botón Copiar.'}};
+window.lfsim={step,reset,nextAttempt,get RT(){return RT},get T(){return T},get log(){return logBuf},get S(){return S},get P(){return P},set P(v){P=v},buildTrack,setUI,pause:()=>{running=false;syncRun()}};
+const hot=window.claude?.hot;
+hot?.snapshot?.(snap);
+hot?.ready?hot.ready(start):start(hot?.data??{});
+}
+</script>
+<script src="/simuladores/xprit.js"></script>
+</body>
+</html>

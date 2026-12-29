@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WRO Future Engineers | XpriT</title>
+<meta name="description" content="Simulador web de WRO Future Engineers: auto autónomo con dirección Ackermann en una mesa de 3x3 m con paredes interiores que cambian, sentido horario o antihorario sorteado, señales rojas y verdes y estacionamiento. Física de motor, servo de dirección y agarre; sensores ultrasonido, ToF, LiDAR 360, cámara con detección de colores, color abajo y giróscopo. Se programa en JavaScript con una API estilo Pybricks, con vueltas, puntaje y cronómetro de 3 minutos.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#0e0e0e,#f1f1f1);--mute:light-dark(#666,#9a9a9a);--rule:light-dark(#dcdcdc,#2b2b2b);--soft:light-dark(#f3f3f3,#181818);--field:light-dark(#d9d9d9,#1d1d1d);--red:#e4002b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Archivo,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;padding:10px 16px;border-top:6px solid var(--ink);border-bottom:1px solid var(--rule)}
+h1{font-size:clamp(20px,2.6vw,30px);line-height:1.05;margin:0 auto 0 0;font-stretch:112%;font-weight:800;letter-spacing:-.01em}
+h1 b{color:var(--red)}
+h1 a{color:inherit;text-decoration:none;font-size:.55em;font-weight:600;margin-left:10px;border-bottom:2px solid var(--red)}
+button,select{font:inherit;font-size:15px;min-height:40px;padding:0 14px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:0;cursor:pointer}
+button:hover{background:var(--soft)}
+button.on,button.pri{background:var(--ink);color:var(--bg)}
+button.red{background:var(--red);border-color:var(--red);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 430px;min-height:0}
+.stage{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--rule)}
+.view{position:relative;flex:1;min-height:340px;background:var(--field)}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#cv.edit{cursor:move}
+#msg{position:absolute;left:12px;top:12px;max-width:calc(100% - 330px);background:var(--ink);color:var(--bg);padding:8px 12px;font-weight:600;display:none}
+#msg.err{background:var(--red);color:#fff}
+#board{position:absolute;right:12px;top:12px;background:var(--ink);color:var(--bg);padding:6px 14px;display:flex;gap:18px;align-items:baseline;font-variant-numeric:tabular-nums}
+#board span{font-size:12px;opacity:.75;display:block}
+#board b{font-size:28px;line-height:1;font-stretch:112%;font-weight:800}
+#hud{position:absolute;right:12px;bottom:12px;font-size:13px;color:var(--mute);background:color-mix(in srgb,var(--bg) 80%,transparent);padding:4px 8px}
+#disp{position:absolute;left:12px;bottom:12px;font:600 14px ui-monospace,Consolas,monospace;background:#111;color:#ffcf4a;padding:4px 10px;display:none}
+.tele{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1.3fr) minmax(0,.9fr);border-top:1px solid var(--rule);height:210px}
+.tele>div{padding:10px 12px;border-right:1px solid var(--rule);display:flex;flex-direction:column;min-height:0}
+.tele>div:last-child{border-right:0}
+.tele h3{margin:0 0 6px;font-size:13px;font-weight:600;color:var(--mute)}
+#sens{flex:1;overflow:auto;font-size:13px;font-variant-numeric:tabular-nums}
+#sens div{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:6px;align-items:center;min-height:22px}
+#sens span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sens i{display:inline-block;width:12px;height:12px;border:1px solid var(--rule);vertical-align:-2px;margin-right:4px}
+#chart,#camv{flex:1;width:100%;min-height:0}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;align-content:start}
+.stats div{display:flex;flex-direction:column}
+.stats span{font-size:12px;color:var(--mute)}
+.stats b{font-size:19px;line-height:1.1;font-stretch:112%;font-weight:800;font-variant-numeric:tabular-nums}
+aside{display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;border-bottom:1.5px solid var(--ink)}
+.tabs button{flex:1;border:0;padding:0 4px;min-height:44px;font-weight:600}
+.tabs button.on{background:var(--ink);color:var(--bg)}
+.pane{flex:1;overflow:auto;padding:14px 16px 24px;display:none}
+.pane.on{display:block}
+.prm{display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:2px 10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--rule)}
+.prm label{font-weight:600;font-size:14px}
+.prm .num{display:flex;align-items:center;gap:4px;justify-content:flex-end}
+.prm .num input{width:72px;font:inherit;font-size:16px;padding:4px 6px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
+.prm em{font-style:normal;font-size:12px;color:var(--mute);width:34px}
+.prm input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--red);height:26px;margin:0}
+.info{background:var(--soft);padding:10px 12px;margin:14px 0;font-size:14px}
+.warn{color:var(--red);font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.row button{min-height:44px}
+.note{font-size:13px;color:var(--mute);margin:6px 0 12px}
+h2{font-size:18px;font-stretch:112%;font-weight:800;margin:18px 0 6px}
+h2:first-child{margin-top:0}
+#code{width:100%;height:440px;font:13px/1.5 ui-monospace,Consolas,"Cascadia Mono",monospace;padding:10px;border:1.5px solid var(--ink);background:var(--soft);color:var(--ink);resize:vertical;tab-size:2;white-space:pre;overflow:auto}
+#out{font:12px/1.45 ui-monospace,Consolas,monospace;background:var(--soft);padding:8px 10px;height:150px;overflow:auto;white-space:pre-wrap;margin-top:8px}
+#out .e{color:var(--red)}#out .w{color:#b26b00}
+details{margin-top:12px}summary{cursor:pointer;font-weight:600;min-height:32px}
+label.chk{display:flex;gap:8px;align-items:center;min-height:44px;font-weight:600}
+label.chk input{width:20px;height:20px;accent-color:var(--red)}
+table.t{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+table.t th,table.t td{text-align:left;padding:5px 4px;border-bottom:1px solid var(--rule);vertical-align:top}
+table.t th{font-size:12px;color:var(--mute);font-weight:600}
+td.ok{color:#0a8f4a;font-weight:700}
+.ports select,.ports input{font:inherit;font-size:14px;padding:3px 4px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);min-height:34px;width:100%}
+.ports .xy{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:4px}
+.ports .xy label{font-size:11px;color:var(--mute)}
+.models{display:grid;grid-template-columns:1fr;gap:6px}
+.models button{text-align:left;padding:8px 12px;min-height:52px;line-height:1.25}
+.models button small{display:block;font-size:12px;color:var(--mute);font-weight:400}
+.models button.on small{color:inherit;opacity:.8}
+.api{font-size:14px;line-height:1.55}
+.api code{font:13px ui-monospace,Consolas,monospace;background:var(--soft);padding:1px 4px}
+.api h3{font-size:15px;margin:16px 0 4px}
+.api p{margin:4px 0 8px}
+.seg{display:flex}.seg button{flex:1}
+@media(max-width:960px){html,body{height:auto}main{flex:none;grid-template-columns:minmax(0,1fr)}.stage{border-right:0}.view{min-height:60vh}aside{border-top:1.5px solid var(--ink)}.pane{overflow:visible}.tele{grid-template-columns:minmax(0,1fr) minmax(0,1fr);height:auto}.tele>div{height:190px;border-bottom:1px solid var(--rule)}#msg{max-width:calc(100% - 24px);top:70px}}
+@media(max-width:520px){.tele{grid-template-columns:minmax(0,1fr)}.tele>div{border-right:0}header{padding:8px 12px}}
+</style>
+<link rel="stylesheet" href="/simuladores/xprit.css">
+</head>
+<body>
+<header>
+  <h1>Laboratorio de robótica <b>·</b> Future Engineers <a href="index.html">← RoboMission</a></h1>
+  <button id="run" class="red">Iniciar</button>
+  <button id="reset">Reiniciar intento</button>
+  <button id="shuffle" title="Sortea sentido, paredes, señales y largada">Sortear</button>
+  <select id="speed" aria-label="Velocidad de simulación"><option value=".25">×0.25</option><option value="1" selected>×1 tiempo real</option><option value="3">×3</option><option value="10">×10</option></select>
+  <button id="edit" title="Mover las señales y el auto con el mouse">Editar</button>
+  <button id="fit">Encuadrar</button>
+</header>
+<main>
+  <section class="stage">
+    <div class="view"><canvas id="cv" aria-label="Mesa de Future Engineers con el auto"></canvas><div id="msg"></div>
+      <div id="board"><div><span>Puntos</span><b id="bp">0</b></div><div><span>Vueltas</span><b id="bl">0/3</b></div><div><span>Tiempo</span><b id="bt">0:00.0</b></div></div>
+      <div id="disp"></div><div id="hud">Arrastrá para mover · rueda para zoom</div></div>
+    <div class="tele">
+      <div><h3>Puertos</h3><div id="sens"></div></div>
+      <div><h3>Cámara (lo que devuelve blobs())</h3><canvas id="camv"></canvas></div>
+      <div><h3>Gráfico (plot) · últimos 10 s</h3><canvas id="chart"></canvas></div>
+      <div class="stats">
+        <div><span>Velocidad</span><b id="sv">0</b></div>
+        <div><span>Rumbo</span><b id="sh">0°</b></div>
+        <div><span>Dirección</span><b id="sst">0°</b></div>
+        <div><span>Choques</span><b id="sk">0</b></div>
+        <div style="grid-column:1/-1"><span>Estado</span><b id="ss" style="font-size:16px">Listo</b></div>
+      </div>
+    </div>
+  </section>
+  <aside>
+    <nav class="tabs">
+      <button data-t="robot" class="on">Auto</button>
+      <button data-t="ports">Sensores</button>
+      <button data-t="code">Código</button>
+      <button data-t="api">API</button>
+      <button data-t="field">Desafío</button>
+    </nav>
+    <div class="pane on" id="p-robot">
+      <h2>Modelo</h2>
+      <p class="note">Elegí un auto armado y cambiá lo que quieras. Reglamento: hasta 300 × 200 mm, dirección por las ruedas delanteras y tracción con un solo motor.</p>
+      <div class="models" id="models"></div>
+      <h2>Chasis, tracción y dirección</h2>
+      <div class="prm"><label for="motor">Motor de tracción (puerto A)</label><select id="motor" style="grid-column:1/-1"></select></div>
+      <div id="g-robot"></div>
+      <h2>Imperfecciones reales</h2>
+      <div id="g-real"></div>
+      <div class="info" id="derived"></div>
+    </div>
+    <div class="pane" id="p-ports">
+      <h2>Sensores</h2>
+      <p class="note">A es el motor de tracción y B la dirección (servo o motor). En C a H conectás sensores. Posición en mm desde el centro del eje trasero: x hacia adelante, y hacia la izquierda. Ángulo: 0 = adelante, + = a la derecha.</p>
+      <div class="ports" id="ports"></div>
+      <details><summary>Cómo se simula cada sensor</summary><div class="note" style="line-height:1.6">
+        <b>Ultrasonido:</b> cono de ±12°, de 20 a 3000 mm, cada 60 ms. Ve paredes y objetos.<br>
+        <b>ToF láser (VL53L1X):</b> haz angosto de ±2°, de 40 a 4000 mm, cada 20 ms.<br>
+        <b>LiDAR 360°:</b> 360 medidas (una por grado) cada 100 ms, hasta 8 m. <code>scan()[0]</code> es adelante, <code>[90]</code> a la derecha.<br>
+        <b>Cámara:</b> 320 × 240, 60° de campo. Devuelve los rectángulos de color de las señales (rojo y verde) y de las paredes del estacionamiento (magenta), como una Pixy u OpenMV. Las paredes interiores tapan lo que está detrás. 30 cuadros por segundo.<br>
+        <b>Color abajo:</b> lee el tapete: blanco, y las líneas naranja y azul de las esquinas.<br>
+        <b>Giróscopo:</b> integra el giro con ruido y una deriva sorteada.<br>
+        <b>Auto:</b> modelo de bicicleta (Ackermann). El motor de tracción tiene par que baja con la velocidad, y las ruedas patinan si acelerás de más. Si doblás más rápido de lo que da el agarre, el auto se abre (subviraje).
+      </div></details>
+    </div>
+    <div class="pane" id="p-code">
+      <h2>Programa</h2>
+      <div class="row"><select id="ex" aria-label="Ejemplos" style="flex:1"></select><button id="exload">Cargar ejemplo</button></div>
+      <p class="note" id="exnote"></p>
+      <textarea id="code" spellcheck="false" aria-label="Código del auto"></textarea>
+      <div class="row"><button id="runcode" class="red">Reiniciar y ejecutar</button><button id="clearout">Limpiar consola</button></div>
+      <div id="out" aria-live="polite"></div>
+    </div>
+    <div class="pane api" id="p-api"></div>
+    <div class="pane" id="p-field">
+      <h2>Desafío</h2>
+      <div class="seg"><button id="ch-open" class="on">Desafío abierto</button><button id="ch-obs">Con obstáculos</button></div>
+      <div class="info" id="mission"></div>
+      <label class="chk"><input type="checkbox" id="limit" checked> Límite de 3 minutos</label>
+      <h2>Sorteo actual</h2>
+      <div id="draw" class="note"></div>
+      <h2>Puntaje</h2>
+      <div id="score"></div>
+      <h2>Intentos</h2>
+      <div id="atts" class="note">Todavía no hay intentos.</div>
+    </div>
+  </aside>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const FW=3000,DT=.001,G=9.81,LIMIT=180,CAMW=320,CAMH=240,CAMFOV=60;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const gauss=()=>{let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const wrapA=a=>{while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;return a};
+
+/* ---------- auto, motores, sensores ---------- */
+const MOTORS={
+ dc:{name:'Motor DC 12 V con caja',w0:3000,tst:.35},
+ spikeL:{name:'SPIKE grande',w0:1100,tst:.25},
+ ev3L:{name:'EV3 grande',w0:1050,tst:.40},
+ spikeM:{name:'SPIKE mediano',w0:1150,tst:.18}};
+const DEFS=[
+ ['robot','len','Largo total',120,300,1,'mm',250],
+ ['robot','wid','Ancho total',80,200,1,'mm',160],
+ ['robot','back','Del eje trasero a la cola',0,120,1,'mm',45],
+ ['robot','wb','Distancia entre ejes',80,250,1,'mm',165],
+ ['robot','wd','Diámetro de rueda',30,100,.5,'mm',56],
+ ['robot','gear','Reducción motor → ruedas',.3,5,.05,':1',1],
+ ['robot','mass','Masa total',300,2000,10,'g',900],
+ ['robot','mu','Agarre de las ruedas (μ)',.3,1.5,.05,'',.9],
+ ['robot','wfrac','Peso sobre las ruedas de atrás (las motrices)',30,80,1,'%',55],
+ ['robot','steer','Giro máximo de las ruedas',10,45,1,'°',30],
+ ['robot','ssp','Velocidad del servo de dirección',60,1200,10,'°/s',400],
+ ['real','sbias','Dirección mal centrada',-4,4,.1,'°',.8],
+ ['real','gdrift','Deriva del giróscopo (máxima)',0,1,.01,'°/s',.02],
+ ['real','snoise','Ruido de los sensores',0,5,.1,'%',1]];
+const DEFAULT={};DEFS.forEach(d=>DEFAULT[d[1]]=d[7]);DEFAULT.motor='dc';
+const DEV={none:'— nada —',us:'Ultrasonido (HC-SR04 / SPIKE)',tof:'ToF láser (VL53L1X)',lidar:'LiDAR 360°',camera:'Cámara (Pixy / OpenMV)',color_d:'Sensor de color · mirando abajo'};
+const SPORTS=['C','D','E','F','G','H'];
+const PRESETS={
+ basico:{name:'Auto con ultrasonidos',desc:'motor DC · servo · 3 ultrasonidos · color abajo',P:{},ports:{C:{t:'us',x:200,y:0,a:0},D:{t:'us',x:120,y:78,a:-90},E:{t:'us',x:120,y:-78,a:90},F:{t:'color_d',x:150,y:0,h:10}}},
+ camara:{name:'Auto con cámara',desc:'motor DC · servo · 3 ultrasonidos · cámara · color abajo',P:{},ports:{C:{t:'us',x:200,y:0,a:0},D:{t:'us',x:120,y:78,a:-90},E:{t:'us',x:120,y:-78,a:90},F:{t:'camera',x:190,y:0,h:120},G:{t:'color_d',x:150,y:0,h:10}}},
+ lidar:{name:'Auto con LiDAR y cámara',desc:'motor DC · servo · LiDAR 360° · cámara · ToF adelante',P:{},ports:{C:{t:'lidar',x:70,y:0},D:{t:'camera',x:195,y:0,h:120},E:{t:'tof',x:205,y:0,a:0},G:{t:'color_d',x:150,y:0,h:10}}},
+ spike:{name:'Auto SPIKE',desc:'motor SPIKE grande · ruedas 56 mm · 3 ultrasonidos · cámara',P:{mass:800,len:230,wb:150},motor:'spikeL',ports:{C:{t:'us',x:180,y:0,a:0},D:{t:'us',x:110,y:78,a:-90},E:{t:'us',x:110,y:-78,a:90},F:{t:'camera',x:175,y:0,h:110}}}};
+
+/* ---------- mesa ---------- */
+const CH={open:{name:'Desafío abierto',desc:'Tres vueltas sin chocar las paredes. El sentido (horario o antihorario) y la distancia a cada pared interior (600 o 1000 mm) se sortean. Al terminar, el auto tiene que frenar dentro del tramo donde largó.'},
+ obs:{name:'Desafío con obstáculos',desc:'Tres vueltas respetando las señales: roja → pasala por la derecha, verde → por la izquierda. No muevas las señales. Al final, estacioná en paralelo entre las paredes magenta. Las paredes interiores quedan a 1000 mm.'}};
+const ZC={RED:[238,39,55],GREEN:[68,214,44],MAGENTA:[255,0,255],ORANGE:[255,128,0],BLUE:[0,70,255]};
+let challenge='open',seed=Math.floor(Math.random()*1e9),F=null,objsInit=null,startPose=null;
+function genField(){
+ const r=mulberry(seed),pick=()=>r()<.5?600:1000;
+ const dir=r()<.5?'ccw':'cw';
+ const d=challenge==='open'?{S:pick(),E:pick(),N:pick(),W:pick()}:{S:1000,E:1000,N:1000,W:1000};
+ const inner=[d.W,d.S,FW-d.E,FW-d.N];
+ const fr=P.len-P.back,ok=[1200,1350,1500,1650,1800].filter(x=>dir==='ccw'?x-P.back>=inner[0]+100&&x+fr<=inner[2]-150:x+P.back<=inner[2]-100&&x-fr>=inner[0]+150);
+ const sx=ok.length?ok[Math.floor(r()*ok.length)]:1500;
+ const st=[sx,d.S/2,dir==='ccw'?0:Math.PI];
+ const objs=[];let park=null;
+ if(challenge==='obs'){
+  const tr=(k,s,l)=>k===0?[s,l]:k===1?[FW-l,s]:k===2?[FW-s,FW-l]:[l,FW-s];
+  for(let k=0;k<4;k++){const n=1+(r()<.55?1:0),slots=[1200,1800];if(n===1)slots.splice(Math.floor(r()*2),1);
+   for(const s of slots){const l=k===0?670:(r()<.5?330:670),[x,y]=tr(k,s,l);objs.push({kind:'pillar',color:r()<.5?'RED':'GREEN',x,y,a:0,side:k})}}
+  const gap=Math.round(1.5*P.len),x0=1060;park=[x0+10,x0+20+gap];
+  objs.push({kind:'park',x:x0,y:100,a:0},{kind:'park',x:x0+30+gap,y:100,a:0});
+ }
+ return{dir,d,inner,start:st,objs,park}}
+const mat=document.createElement('canvas');mat.width=FW/2;mat.height=FW/2;
+const mg=mat.getContext('2d',{willReadFrequently:true});let matData=null;
+function paintField(){
+ mg.setTransform(.5,0,0,.5,0,0);mg.fillStyle='#fafafa';mg.fillRect(0,0,FW,FW);
+ const[x0,y0,x1,y1]=F.inner,Y=y=>FW-y;
+ mg.fillStyle='#cfcfcf';mg.fillRect(x0,Y(y1),x1-x0,y1-y0);
+ const line=(a,b,c)=>{mg.strokeStyle=c;mg.lineWidth=20;mg.beginPath();mg.moveTo(a[0],Y(a[1]));mg.lineTo(b[0],Y(b[1]));mg.stroke()};
+ const O='rgb(255,128,0)',B='rgb(0,70,255)';
+ line([x1,y0],[(x1+FW)/2,0],B);line([x1,y0],[FW,y0/2],O);
+ line([x1,y1],[FW,(y1+FW)/2],B);line([x1,y1],[(x1+FW)/2,FW],O);
+ line([x0,y1],[x0/2,FW],B);line([x0,y1],[0,(y1+FW)/2],O);
+ line([x0,y0],[0,y0/2],B);line([x0,y0],[x0/2,0],O);
+ mg.strokeStyle='#bbb';mg.lineWidth=4;mg.setLineDash([30,30]);for(const[a,b]of[[[x0,0],[x0,y0]],[[x1,0],[x1,y0]],[[x1,y1],[FW,y1]],[[x1,y0],[FW,y0]],[[x0,y1],[x0,FW]],[[x1,y1],[x1,FW]],[[0,y0],[x0,y0]],[[0,y1],[x0,y1]]]){mg.beginPath();mg.moveTo(a[0],Y(a[1]));mg.lineTo(b[0],Y(b[1]));mg.stroke()}mg.setLineDash([]);
+ mg.setTransform(1,0,0,1,0,0);matData=mg.getImageData(0,0,FW/2,FW/2).data}
+function matRGB(x,y){if(x<0||y<0||x>=FW||y>=FW)return[40,40,40];const i=((((FW-1-y)/2)|0)*(FW/2)+((x/2)|0))*4;return[matData[i],matData[i+1],matData[i+2]]}
+
+/* ---------- estado ---------- */
+let P={...DEFAULT},ports=JSON.parse(JSON.stringify(PRESETS.camara.ports)),presetKey='camara';
+let S={},objs=[],running=false,simSpeed=1,GEN=0,waits=[],apiCalls=0,prog=null,attempts=[],plots=new Map(),trail=[],MT={},warned=new Set(),editMode=false,sel=null,ended=false,cache=new Map();
+class Abort extends Error{}
+function mkMotor(port,mt){return{port,mt,pos:0,vel:0,dir:1,off:0,mode:'coast',ref:0,vref:0,duty:0,lim:1,t0:0,prof:null,pstart:0,then:'hold',done:true,cmd:0,stT:0,stalled:false,dutyCW:0,blockStart:-1}}
+function placeAll(){
+ if(!F)F=genField();
+ const st=startPose||F.start;
+ S={x:st[0],y:st[1],th:st[2],v:0,r:0,slip:false,skid:false,t:0,gH:0,gBias:(Math.random()*2-1)*P.gdrift,dist:0,still:0,led:null,disp:'',crash:0,lastCrash:-9,phi:0,aPrev:Math.atan2(st[1]-1500,st[0]-1500),laps:0,lapT:[],scan:null,blobs:[]};
+ MT={A:mkMotor('A',P.motor),B:mkMotor('B','spikeM')};MT.B.mode='servo';MT.B.ref=0;
+ objs=(objsInit||F.objs).map((o,i)=>({...o,id:i,hw:o.kind==='park'?10:25,hh:o.kind==='park'?100:25,m:o.kind==='park'?.3:.08,x0:o.x,y0:o.y,prevAlong:null,passes:[]}));
+ trail=[];plots.clear();ended=false;cache.clear();
+}
+
+/* ---------- geometría ---------- */
+function toW(px,py){const c=Math.cos(S.th),s=Math.sin(S.th);return[S.x+c*px-s*py,S.y+s*px+c*py]}
+function rectR(x0,y0,x1,y1){return[toW(x0,y0),toW(x1,y0),toW(x1,y1),toW(x0,y1)]}
+const carPoly=()=>rectR(-P.back,-P.wid/2,P.len-P.back,P.wid/2);
+function boxPoly(cx,cy,a,hw,hh){const c=Math.cos(a),s=Math.sin(a);return[[cx+c*hw-s*hh,cy+s*hw+c*hh],[cx-c*hw-s*hh,cy-s*hw+c*hh],[cx-c*hw+s*hh,cy-s*hw-c*hh],[cx+c*hw+s*hh,cy+s*hw-c*hh]]}
+const objPoly=o=>boxPoly(o.x,o.y,o.a,o.hw,o.hh);
+const innerPoly=()=>{const[x0,y0,x1,y1]=F.inner;return[[x0,y0],[x1,y0],[x1,y1],[x0,y1]]};
+function sat(A,B){let best=1e9,nx=0,ny=0;
+ for(const Q of[A,B])for(let i=0;i<Q.length;i++){const p=Q[i],q=Q[(i+1)%Q.length];let ax=q[1]-p[1],ay=p[0]-q[0];const l=Math.hypot(ax,ay)||1;ax/=l;ay/=l;
+  let a0=1e9,a1=-1e9,b0=1e9,b1=-1e9;for(const v of A){const d=v[0]*ax+v[1]*ay;if(d<a0)a0=d;if(d>a1)a1=d}for(const v of B){const d=v[0]*ax+v[1]*ay;if(d<b0)b0=d;if(d>b1)b1=d}
+  const o=Math.min(a1,b1)-Math.max(a0,b0);if(o<=0)return null;if(o<best){best=o;nx=ax;ny=ay}}
+ const ca=cen(A),cb=cen(B);if((cb[0]-ca[0])*nx+(cb[1]-ca[1])*ny<0){nx=-nx;ny=-ny}return{d:best,nx,ny}}
+function cen(A){let x=0,y=0;for(const v of A){x+=v[0];y+=v[1]}return[x/A.length,y/A.length]}
+function inPoly(A,x,y){let s=0;for(let i=0;i<A.length;i++){const p=A[i],q=A[(i+1)%A.length];const c=(q[0]-p[0])*(y-p[1])-(q[1]-p[1])*(x-p[0]);if(c!==0){if(s===0)s=Math.sign(c);else if(Math.sign(c)!==s)return false}}return true}
+let RC=1;
+function rayBox(ox,oy,dx,dy,cx,cy,a,hw,hh){const c=Math.cos(a),s=Math.sin(a),rx=ox-cx,ry=oy-cy,px=c*rx+s*ry,py=-s*rx+c*ry,vx=c*dx+s*dy,vy=-s*dx+c*dy;
+ let t0=-1e9,t1=1e9,cs=1;for(const[p,v,h]of[[px,vx,hw],[py,vy,hh]]){if(Math.abs(v)<1e-9){if(p<-h||p>h)return Infinity}else{let a1=(-h-p)/v,b1=(h-p)/v;if(a1>b1)[a1,b1]=[b1,a1];if(a1>t0){t0=a1;cs=Math.abs(v)}t1=Math.min(t1,b1)}}
+ if(t1>=Math.max(0,t0)){RC=cs;return Math.max(0,t0)}return Infinity}
+function rayInner(ox,oy,dx,dy){const[x0,y0,x1,y1]=F.inner;return rayBox(ox,oy,dx,dy,(x0+x1)/2,(y0+y1)/2,0,(x1-x0)/2,(y1-y0)/2)}
+function rayWall(ox,oy,dx,dy){const tx=dx>0?(FW-ox)/dx:dx<0?-ox/dx:Infinity,ty=dy>0?(FW-oy)/dy:dy<0?-oy/dy:Infinity;RC=tx<ty?Math.abs(dx):Math.abs(dy);return Math.min(tx,ty)}
+function rayAll(ox,oy,dx,dy){let t=rayWall(ox,oy,dx,dy),c=RC;const ti=rayInner(ox,oy,dx,dy);if(ti<t){t=ti;c=RC}for(const o of objs){const u=rayBox(ox,oy,dx,dy,o.x,o.y,o.a,o.hw,o.hh);if(u<t){t=u;c=RC}}RC=c;return t}
+
+/* ---------- sensores ---------- */
+function cached(port,dt,fn){const c=cache.get(port);if(c&&S.t-c.t<dt)return c.v;const v=fn();cache.set(port,{t:S.t,v});return v}
+function readDist(port){const c=ports[port];
+ if(c.t==='us')return cached(port,.06,()=>{const[ox,oy]=toW(c.x,c.y);let b=Infinity;for(const da of[-12,-6,0,6,12]){const a=S.th-(c.a+da)*Math.PI/180,t=rayAll(ox,oy,Math.cos(a),Math.sin(a));if(da&&RC<.75)continue;b=Math.min(b,t/Math.cos(da*Math.PI/360))}return b>3000?3000:Math.round(clamp(b*(1+gauss()*P.snoise/250),20,3000))});
+ return cached(port,.02,()=>{const[ox,oy]=toW(c.x,c.y);let b=Infinity;for(const da of[-2,0,2]){const a=S.th-(c.a+da)*Math.PI/180;b=Math.min(b,rayAll(ox,oy,Math.cos(a),Math.sin(a)))}return b>4000?4000:Math.round(clamp(b+gauss()*P.snoise*1.5,40,4000))})}
+function readLidar(port){const c=ports[port];return cached(port,.1,()=>{const[ox,oy]=toW(c.x,c.y),out=new Array(360);for(let i=0;i<360;i++){const a=S.th-i*Math.PI/180,t=rayAll(ox,oy,Math.cos(a),Math.sin(a));out[i]=t>8000?0:Math.round(t*(1+gauss()*P.snoise/400))}S.scan={port,out,ox,oy,th:S.th};return out})}
+function readColor(c){const ns=()=>gauss()*P.snoise*.6,h=c.h||10,rad=2+.35*h,f=clamp(1.15-Math.abs(h-12)/28,.35,1.1),[wx,wy]=toW(c.x,c.y);
+ let R=0,Gc=0,B=0,n=0;for(const[a,b]of[[0,0],[.7,0],[-.7,0],[0,.7],[0,-.7],[1,0],[-1,0],[0,1],[0,-1]]){const q=matRGB(wx+a*rad,wy+b*rad);R+=q[0];Gc+=q[1];B+=q[2];n++}
+ R/=n*2.55;Gc/=n*2.55;B/=n*2.55;const r=clamp(R*f+ns(),0,100),g=clamp(Gc*f+ns(),0,100),b=clamp(B*f+ns(),0,100);return{r,g,b,refl:clamp(3+(.2126*R+.7152*Gc+.0722*B)*f*.95+ns(),0,100)}}
+function hsvOf(r,g,b){const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let h=0;if(d>0){if(mx===r)h=((g-b)/d)%6;else if(mx===g)h=(b-r)/d+2;else h=(r-g)/d+4;h*=60;if(h<0)h+=360}return{h:Math.round(h),s:Math.round(mx?d/mx*100:0),v:Math.round(mx)}}
+function classify(c){const v=hsvOf(c.r,c.g,c.b);if(v.v<18)return'BLACK';if(v.s<28)return v.v>70?'WHITE':v.v<32?'BLACK':'NONE';
+ const h=v.h;if(h<12||h>=345)return'RED';if(h<40)return'ORANGE';if(h<75)return'YELLOW';if(h>=85&&h<175)return'GREEN';if(h>=180&&h<265)return'BLUE';if(h>=270)return'MAGENTA';return'NONE'}
+function readCamera(port){const c=ports[port];return cached(port,1/30,()=>{
+ const[ox,oy]=toW(c.x,c.y),fx=Math.cos(S.th),fy=Math.sin(S.th),rx=Math.sin(S.th),ry=-Math.cos(S.th),fp=(CAMW/2)/Math.tan(CAMFOV*Math.PI/360),ch=c.h||120,res=[];
+ for(const o of objs){const dx=o.x-ox,dy=o.y-oy,dc=Math.hypot(dx,dy);if(dc>3200)continue;
+  if(rayInner(ox,oy,dx/dc,dy/dc)<dc)continue;
+  let xmin=1e9,xmax=-1e9,fnear=1e9,ok=false;
+  for(const v of objPoly(o)){const f=(v[0]-ox)*fx+(v[1]-oy)*fy,r=(v[0]-ox)*rx+(v[1]-oy)*ry;if(f<30)continue;ok=true;const px=CAMW/2+fp*r/f;xmin=Math.min(xmin,px);xmax=Math.max(xmax,px);fnear=Math.min(fnear,f)}
+  if(!ok||xmax<0||xmin>CAMW)continue;
+  const top=CAMH/2+fp*(ch-100)/fnear,bot=CAMH/2+fp*ch/fnear;
+  const x0=clamp(xmin,0,CAMW),x1=clamp(xmax,0,CAMW),y0=clamp(top,0,CAMH),y1=clamp(bot,0,CAMH);if(x1-x0<1||y1-y0<1)continue;
+  const j=()=>gauss()*P.snoise*.4,col=o.kind==='park'?'MAGENTA':o.color;
+  res.push({color:col,x:Math.round((x0+x1)/2+j()),y:Math.round((y0+y1)/2+j()),w:Math.round(x1-x0),h:Math.round(y1-y0),area:Math.round((x1-x0)*(y1-y0)),_o:o})}
+ res.sort((a,b)=>b.area-a.area);S.blobs=res;return res})}
+function readAny(port){const c=ports[port];if(!c)return null;if(c.t==='us'||c.t==='tof')return readDist(port);if(c.t==='lidar')return readLidar(port);if(c.t==='camera')return readCamera(port);if(c.t==='color_d')return readColor(c);return null}
+
+/* ---------- control de motores ---------- */
+const KPM=.018,KDM=.0009,MACC=3000;
+function trap(D,vmax,acc,v0=0,vend=0){const s=Math.sign(D)||1;D=Math.abs(D);vmax=Math.max(1e-6,Math.abs(vmax));v0=Math.min(Math.abs(v0),vmax);vend=Math.min(Math.abs(vend),vmax);
+ let vp=Math.min(vmax,Math.sqrt(Math.max(0,(2*acc*D+v0*v0+vend*vend)/2)));if(vp<v0)vp=v0;if(vend>vp)vend=vp;
+ const d1=(vp*vp-v0*v0)/(2*acc),d3=(vp*vp-vend*vend)/(2*acc),d2=Math.max(0,D-d1-d3),t1=(vp-v0)/acc,t2=vp>0?d2/vp:0,t3=(vp-vend)/acc,T=t1+t2+t3,Dend=d1+d2+d3;
+ return{T,D:s*Dend,vend:s*vend,at(t){if(t<=0)return[0,s*v0];if(t<t1)return[s*(v0*t+acc*t*t/2),s*(v0+acc*t)];if(t<t1+t2){const u=t-t1;return[s*(d1+vp*u),s*vp]}if(t<T){const u=t-t1-t2;return[s*(d1+d2+vp*u-acc*u*u/2),s*(vp-acc*u)]}return[s*Dend,s*vend]}}}
+const uPos=m=>m.dir*m.pos-m.off,uVel=m=>m.dir*m.vel;
+const maxDeg=m=>MOTORS[m.mt].w0*.95;
+function applyThen(m,then){m.lim=1;if(then==='brake')m.mode='brake';else if(then==='coast')m.mode='coast';else if(then==='none')m.mode='run';else{m.mode='track';m.vref=0}}
+function motorCtl(m){
+ if(m.mode==='servo')return;
+ const w0=MOTORS[m.mt].w0,up=uPos(m),uv=uVel(m);let d=0,tl=false,e=0;
+ if(m.mode==='dc')d=m.duty;
+ else if(m.mode==='run'){m.ref+=m.vref*DT;tl=true}
+ else if(m.mode==='track')tl=true;
+ else if(m.mode==='prof'){const t=S.t-m.t0,[p,v]=m.prof.at(t);m.ref=m.pstart+p;m.vref=v;tl=true;
+  if(t>=m.prof.T&&(m.then==='none'||Math.abs(m.ref-up)<4||t>m.prof.T+.4||m.stalled)){m.done=true;m.ref=m.pstart+m.prof.D;m.vref=m.then==='none'?m.prof.vend:0;applyThen(m,m.then)}}
+ if(tl){e=m.ref-up;if(Math.abs(e)>90&&m.mode!=='prof'){m.ref=up+90*Math.sign(e);e=90*Math.sign(e)}d=m.vref/w0+KPM*e+KDM*(m.vref-uv);d=clamp(d,-m.lim,m.lim);
+  if(Math.abs(e)>10&&Math.abs(uv)<30){m.stT+=DT;if(m.stT>.12)m.stalled=true}else if(Math.abs(uv)>60){m.stT=0;m.stalled=false}}
+ m.dutyCW=m.dir*d}
+
+/* ---------- física del auto ---------- */
+function carDyn(){
+ const m=P.mass/1000,R=P.wd/2000,mt=MOTORS[P.motor],w0=mt.w0*Math.PI/180,tst=mt.tst,g=P.gear,J=.02*tst/w0,k=J*g*g/(R*R),A=MT.A;
+ const wm=A.vel*Math.PI/180;
+ const Tm=A.mode==='coast'?-.03*tst*Math.tanh(wm*3):tst*(clamp(A.dutyCW,-1,1)-wm/w0);
+ let Fd=Tm*g/R;const Fmax=P.mu*m*G*P.wfrac/100,vw=wm/g*R;
+ if(S.slip){if(Math.abs(vw-S.v)<.005&&Math.abs(Fd)<=Fmax)S.slip=false;else Fd=Fmax*Math.sign((vw-S.v)||Fd)}else if(Math.abs(Fd)>Fmax){S.slip=true;Fd=Fmax*Math.sign(Fd)}
+ const roll=.03*m*G;let Fx=Fd;if(Math.abs(S.v)>.002)Fx-=roll*Math.sign(S.v);else if(Math.abs(Fx)<roll){Fx=0;S.v=0}
+ S.v+=Fx/(m+(S.slip?0:k))*DT;
+ const wn=S.slip?wm+(Tm-Fd*R/g)/J*DT:S.v/R*g;A.vel=wn*180/Math.PI;A.pos+=A.vel*DT;
+ const d=clamp(MT.B.pos+P.sbias,-P.steer-4,P.steer+4);
+ let kap=Math.tan(d*Math.PI/180)/(P.wb/1000);const amax=P.mu*G*.9;
+ if(S.v*S.v*Math.abs(kap)>amax){kap=Math.sign(kap)*amax/(S.v*S.v);S.skid=true}else S.skid=false;
+ S.r=-S.v*kap;S.th+=S.r*DT;S.x+=S.v*Math.cos(S.th)*DT*1000;S.y+=S.v*Math.sin(S.th)*DT*1000;S.dist+=Math.abs(S.v)*DT*1000}
+function steerDyn(){const B=MT.B;
+ if(B.mode==='servo'){const e=clamp(B.ref,-P.steer,P.steer)-B.pos,st=P.ssp*DT;B.pos+=clamp(e,-st,st);B.vel=clamp(e/DT,-P.ssp,P.ssp)}
+ else{const mt=MOTORS[B.mt],target=B.mode==='coast'?B.vel*.9:mt.w0*clamp(B.dutyCW,-1,1);B.vel+=(target-B.vel)*DT/.025;B.pos+=B.vel*DT}
+ if(B.pos>P.steer){B.pos=P.steer;if(B.vel>0)B.vel=0}if(B.pos<-P.steer){B.pos=-P.steer;if(B.vel<0)B.vel=0}}
+function pushCar(px,py,hard){S.x+=px;S.y+=py;const l=Math.hypot(px,py);if(!l)return;const nx=px/l,ny=py/l,c=Math.cos(S.th)*nx+Math.sin(S.th)*ny,vn=S.v*c;
+ if(vn<0){if(hard&&Math.abs(vn)>.12&&S.t-S.lastCrash>.6){S.crash++;S.lastCrash=S.t}S.v-=vn*c*(hard?1:.3);if(!S.slip){const A=MT.A;A.vel=S.v/(P.wd/2000)*P.gear*180/Math.PI}}}
+function collide(){
+ const body=carPoly();let px=0,py=0;
+ for(const v of body){if(v[0]<0)px=Math.max(px,-v[0]);if(v[0]>FW)px=Math.min(px,FW-v[0]);if(v[1]<0)py=Math.max(py,-v[1]);if(v[1]>FW)py=Math.min(py,FW-v[1])}
+ if(px||py)pushCar(px,py,true);
+ const ci=sat(carPoly(),innerPoly());if(ci)pushCar(-ci.nx*ci.d,-ci.ny*ci.d,true);
+ const mR=P.mass/1000;
+ for(const o of objs){if(Math.hypot(o.x-S.x,o.y-S.y)>P.len+160)continue;const c=sat(carPoly(),objPoly(o));if(!c)continue;const rr=o.m/(o.m+mR);o.x+=c.nx*c.d*(1-rr);o.y+=c.ny*c.d*(1-rr);pushCar(-c.nx*c.d*rr,-c.ny*c.d*rr,false)}
+ for(let i=0;i<objs.length;i++){const a=objs[i];
+  for(let j=i+1;j<objs.length;j++){const b=objs[j];if(Math.hypot(a.x-b.x,a.y-b.y)>250)continue;const c=sat(objPoly(a),objPoly(b));if(!c)continue;const ra=b.m/(a.m+b.m);a.x-=c.nx*c.d*ra;a.y-=c.ny*c.d*ra;b.x+=c.nx*c.d*(1-ra);b.y+=c.ny*c.d*(1-ra)}
+  const ci2=sat(objPoly(a),innerPoly());if(ci2){a.x-=ci2.nx*ci2.d;a.y-=ci2.ny*ci2.d}
+  for(const v of objPoly(a)){if(v[0]<0)a.x-=v[0];if(v[0]>FW)a.x-=v[0]-FW;if(v[1]<0)a.y-=v[1];if(v[1]>FW)a.y-=v[1]-FW}}}
+const TAN=[[1,0],[0,1],[-1,0],[0,-1]];
+function progress(){
+ const a=Math.atan2(S.y-1500,S.x-1500);S.phi+=wrapA(a-S.aPrev);S.aPrev=a;
+ const p=S.phi/(2*Math.PI)*(F.dir==='ccw'?1:-1),inStart=S.y<F.inner[1]&&S.x>F.inner[0]&&S.x<F.inner[2];const l=inStart?Math.max(0,Math.min(3,Math.floor(p+.3))):S.laps;if(l>S.laps){S.laps=l;S.lapT.push(S.t);if(prog)out('Vuelta '+l+' completa ('+S.t.toFixed(2)+' s)')}
+ if(challenge==='obs')for(const o of objs){if(o.kind!=='pillar')continue;const t=TAN[o.side],sg=F.dir==='ccw'?1:-1,tx=t[0]*sg,ty=t[1]*sg,dx=S.x-o.x,dy=S.y-o.y,al=tx*dx+ty*dy,lat=tx*dy-ty*dx;
+  if(o.prevAlong!=null&&o.prevAlong<0&&al>=0&&Math.abs(lat)<700){const ok=o.color==='RED'?lat<0:lat>0;o.passes.push({lap:S.laps,ok})}o.prevAlong=al}}
+function physics(){
+ for(const p in MT)motorCtl(MT[p]);steerDyn();carDyn();collide();progress();
+ S.gH+=(-S.r*180/Math.PI+S.gBias+gauss()*.15)*DT;S.t+=DT;apiCalls=0;
+ if(Math.round(S.t*1000)%20===0){trail.push([S.x,S.y,S.skid]);if(trail.length>6000)trail.shift()}}
+
+/* ---------- programa ---------- */
+function waitUntil(pred,gen){return new Promise(res=>waits.push({pred,res,gen}))}
+function stepAll(){physics();let any=false;const ready=[];
+ for(let i=0;i<waits.length;i++){const w=waits[i];let ok=false;try{ok=w.gen!==GEN||w.pred()}catch{ok=true}if(ok){ready.push(w);waits.splice(i--,1)}}
+ for(const w of ready)if(w.gen===GEN){w.res();any=true}
+ endCheck();return any}
+const mc=new MessageChannel();let mcRes=null;mc.port1.onmessage=()=>{const r=mcRes;mcRes=null;r&&r()};
+const macro=()=>new Promise(r=>{mcRes=r;mc.port2.postMessage(0)});
+const progBusy=()=>prog&&!prog.done&&prog.gen===GEN&&!waits.some(w=>w.gen===GEN);
+const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
+function errLine(e){const m=String(e&&e.stack||'').match(/<anonymous>:(\d+):(\d+)/);return m?+m[1]-3:null}
+function makeApi(gen){
+ const alive=()=>{if(gen!==GEN)throw new Abort();if(++apiCalls>40000)throw new Error('El programa lee sin parar y el tiempo no avanza: dentro del bucle poné await wait(10).')};
+ const W=pred=>waitUntil(pred,gen);
+ const Port={};for(const p of['A','B',...SPORTS])Port[p]=p;
+ const Direction={CLOCKWISE:1,COUNTERCLOCKWISE:-1};
+ const Stop={COAST:'coast',BRAKE:'brake',HOLD:'hold',NONE:'none'};
+ const mkC=name=>Object.freeze({name,toString(){return'Color.'+name}});
+ const Color={};for(const n of['BLACK','WHITE','RED','ORANGE','YELLOW','GREEN','BLUE','MAGENTA','NONE','VIOLET','CYAN','GRAY'])Color[n]=mkC(n);
+ const devErr=(port,what)=>new Error(`OSError: en el puerto ${port} no hay ${what} (hay: ${port==='A'?'motor de tracción':port==='B'?'dirección':DEV[(ports[port]||{}).t||'none']})`);
+ const cancelable=(p,fn)=>{p.cancel=fn;return p};
+ function take(m){m.cmd++;m.done=true;m.lim=1}
+ class Motor{
+  constructor(port,positive_direction=Direction.CLOCKWISE){alive();const m=MT[port];if(!m)throw devErr(port,'un motor');m.dir=positive_direction===-1?-1:1;m.off=0;if(m.mode==='servo')m.mode='track',m.ref=uPos(m),m.vref=0;this._m=m}
+  angle(){alive();return Math.round(uPos(this._m))}
+  speed(){alive();return Math.round(uVel(this._m))}
+  reset_angle(a=0){alive();const m=this._m,old=uPos(m);m.off=m.dir*m.pos-a;const dd=uPos(m)-old;m.ref+=dd;m.pstart+=dd}
+  stop(){alive();take(this._m);this._m.mode='coast'}
+  brake(){alive();take(this._m);this._m.mode='brake'}
+  hold(){alive();const m=this._m;take(m);m.mode='track';m.ref=uPos(m);m.vref=0}
+  dc(duty){alive();const m=this._m;take(m);m.mode='dc';m.duty=clamp(duty/100,-1,1)}
+  run(speed){alive();const m=this._m;const keep=m.mode==='run'||m.mode==='track';take(m);if(!keep)m.ref=uPos(m);m.mode='run';m.vref=clamp(speed,-maxDeg(m),maxDeg(m))}
+  _prof(D,speed,then,wait){const m=this._m;take(m);const cont=m.mode==='track'||m.mode==='run'||m.mode==='prof';
+   m.pstart=cont?m.ref:uPos(m);m.prof=trap(D,clamp(Math.abs(speed),1,maxDeg(m)),MACC,0,then==='none'?Math.abs(speed):0);m.t0=S.t;m.then=then||'hold';m.mode='prof';m.done=false;m.stalled=false;m.stT=0;const id=m.cmd;
+   const p=W(()=>m.done||m.cmd!==id);return cancelable(wait===false?Promise.resolve():p,()=>{if(m.cmd===id){take(m);m.mode='coast'}})}
+  run_angle(speed,rotation_angle,then='hold',wait=true){alive();return this._prof(rotation_angle*Math.sign(speed||1),speed,then,wait)}
+  run_target(speed,target_angle,then='hold',wait=true){alive();const m=this._m;const base=(m.mode==='track'||m.mode==='run'||m.mode==='prof')?m.ref:uPos(m);return this._prof(target_angle-base,speed,then,wait)}
+  run_time(speed,time,then='hold',wait=true){alive();const v=clamp(Math.abs(speed),1,maxDeg(this._m));return this._prof(Math.sign(speed)*v*Math.max(0,time/1000-v/MACC),speed,then,wait)}
+  track_target(a){alive();const m=this._m;if(m.mode!=='track')take(m);m.mode='track';m.ref=a;m.vref=0}
+  done(){alive();return this._m.done||this._m.mode==='coast'||this._m.mode==='brake'}
+  stalled(){alive();return this._m.stalled}
+ }
+ class Servo{constructor(port){alive();if(port!=='B')throw devErr(port,'un servo');this._m=MT.B;this._m.mode='servo';this._m.ref=0}
+  angle(a){alive();const m=this._m;if(a===undefined)return Math.round(m.pos*10)/10;m.mode='servo';m.ref=clamp(+a||0,-P.steer,P.steer)}
+  current(){alive();return Math.round(this._m.pos*10)/10}}
+ const sp=(port,types,what)=>{const c=ports[port];if(!c||!types.includes(c.t))throw devErr(port,what);return port};
+ class UltrasonicSensor{constructor(port){alive();this._p=sp(port,['us','tof'],'un sensor de distancia')}distance(){alive();return readDist(this._p)}}
+ const DistanceSensor=UltrasonicSensor;
+ class Lidar{constructor(port){alive();this._p=sp(port,['lidar'],'un LiDAR')}scan(){alive();return[...readLidar(this._p)]}distance(angle=0){alive();return readLidar(this._p)[((Math.round(angle)%360)+360)%360]}}
+ class Camera{constructor(port){alive();this._p=sp(port,['camera'],'una cámara');this.width=CAMW;this.height=CAMH;this.fov=CAMFOV}
+  blobs(...colors){alive();let b=readCamera(this._p);if(colors.length)b=b.filter(o=>colors.some(c=>c&&c.name===o.color));return b.map(o=>({color:Color[o.color],x:o.x,y:o.y,w:o.w,h:o.h,area:o.area}))}
+  largest(color){alive();return this.blobs(...(color?[color]:[]))[0]||null}}
+ class ColorSensor{constructor(port){alive();this._c=ports[sp(port,['color_d'],'un sensor de color')]}
+  reflection(){alive();return Math.round(readColor(this._c).refl)}color(){alive();return Color[classify(readColor(this._c))]}
+  hsv(){alive();const c=readColor(this._c),h=hsvOf(c.r,c.g,c.b);return{h:h.h,s:h.s,v:h.v,toString(){return`Color(h=${h.h}, s=${h.s}, v=${h.v})`}}}
+  rgb(){alive();const c=readColor(this._c);return[Math.round(c.r),Math.round(c.g),Math.round(c.b)]}}
+ class PrimeHub{constructor(){alive();
+   this.imu={heading:()=>{alive();return Math.round((S.gH+gauss()*.05)*100)/100},reset_heading:a=>{alive();S.gH=a},angular_velocity:()=>{alive();return Math.round((-S.r*180/Math.PI+S.gBias+gauss()*.3)*10)/10},tilt:()=>[0,0],ready:()=>true};
+   this.light={on:c=>{alive();S.led=c?c.name:null},off:()=>{alive();S.led=null}};
+   this.display={text:t=>{alive();S.disp=String(t)},number:n=>{alive();S.disp=String(n)},off:()=>{alive();S.disp=''},icon:()=>{}};
+   this.speaker={beep:(f=500,d=100)=>wait(d)};this.buttons={pressed:()=>[]};this.battery={voltage:()=>8100}}}
+ class StopWatch{constructor(){this._t0=S.t;this._p=null}time(){alive();return Math.round(((this._p??S.t)-this._t0)*1000)}reset(){this._t0=S.t;if(this._p!=null)this._p=S.t}pause(){if(this._p==null)this._p=S.t}resume(){if(this._p!=null){this._t0+=S.t-this._p;this._p=null}}}
+ function wait(time){alive();const t=S.t+Math.max(0,+time||0)/1000;return W(()=>S.t>=t-1e-9)}
+ function print(...a){alive();out(a.map(v=>typeof v==='number'?String(Math.round(v*1000)/1000):String(v)).join(' '))}
+ function plot(name,value){if(value===undefined){value=name;name='valor'}const s=plots.get(name)||[];s.push([S.t,+value]);while(s.length&&S.t-s[0][0]>10)s.shift();plots.set(name,s)}
+ async function multitask(...tasks){alive();let race=false;const l=tasks.at(-1);if(l&&typeof l==='object'&&!(l instanceof Promise)&&'race' in l)race=!!tasks.pop().race;const ps=tasks.map(t=>typeof t==='function'?t():t);if(!race)return Promise.all(ps);const r=await Promise.race(ps);for(const p of ps)if(p&&p.cancel)p.cancel();return r}
+ const gpm=360/(Math.PI*P.wd)*P.gear;
+ return{Port,Direction,Stop,Color,Motor,Servo,UltrasonicSensor,DistanceSensor,Lidar,Camera,ColorSensor,PrimeHub,EV3Brick:PrimeHub,StopWatch,wait,print,plot,multitask,
+  RUEDA:P.wd,EJE_ENTRE:P.wb,GIRO_MAX:P.steer,REDUCCION:P.gear,GRADOS_POR_MM:gpm,VMAX:Math.round(maxDeg(MT.A)/gpm),
+  abs:Math.abs,min:Math.min,max:Math.max,round:Math.round,sqrt:Math.sqrt,PI:Math.PI,get TIEMPO(){return S.t*1000}}}
+function startProgram(){
+ GEN++;const gen=GEN;waits=[];apiCalls=0;warned.clear();let fn;
+ try{fn=new AsyncFunction('__api','with(__api){\n'+$('code').value+'\n}')}catch(e){out('Error de sintaxis: '+e.message,'e');showMsg('Error de sintaxis: '+e.message,true);return false}
+ prog={gen,done:false,err:null};let p;try{p=fn(makeApi(gen))}catch(e){p=Promise.reject(e)}
+ p.then(()=>{if(gen!==GEN)return;prog.done=true;out('Programa terminado ('+S.t.toFixed(2)+' s).');stopMotors()},e=>{if(gen!==GEN||e instanceof Abort)return;prog.done=true;prog.err=e;const l=errLine(e);const t=(l?'Línea '+l+': ':'')+(e&&e.message||e);out('Error: '+t,'e');showMsg('Error en el programa: '+t,true);stopMotors()});
+ return true}
+function stopMotors(){MT.A.mode='coast';MT.A.cmd++}
+
+/* ---------- puntaje ---------- */
+function inR(x,y,r){return x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3]}
+function scoreNow(final){
+ const items=[];let pts=0;const fin=final||ended;
+ items.push({label:'Vueltas completas',txt:S.laps+' de 3',p:S.laps*10});pts+=S.laps*10;
+ if(challenge==='open'){const[x0,,x1]=F.inner,inS=carPoly().every(v=>inR(v[0],v[1],[x0,0,x1,F.inner[1]]));const p=S.laps>=3&&fin&&inS?10:0;
+  items.push({label:'Frena en el tramo de largada',txt:S.laps<3?'después de 3 vueltas':inS?(fin?'sí':'adentro (cuenta al terminar)'):'afuera',p});pts+=p}
+ else{let good=0,bad=0,moved=0;for(const o of objs){if(o.kind!=='pillar')continue;const laps=new Map();for(const q of o.passes)if(!laps.has(q.lap))laps.set(q.lap,q.ok);for(const ok of laps.values())ok?good++:bad++;if(Math.hypot(o.x-o.x0,o.y-o.y0)>10)moved++}
+  items.push({label:'Señales pasadas del lado correcto',txt:good+' bien · '+bad+' mal',p:good*2});pts+=good*2;
+  if(moved){items.push({label:'Señales movidas',txt:String(moved),p:-5*moved});pts-=5*moved}
+  const pk=F.park;let p=0,txt='después de 3 vueltas';if(pk&&S.laps>=3){const r=[pk[0],0,pk[1],210],full=carPoly().every(v=>inR(v[0],v[1],r)),par=Math.abs(Math.sin(S.th))<.26;
+   if(full&&par){p=fin?15:0;txt=fin?'completo':'completo (cuenta al terminar)'}else if(inR(S.x,S.y,r)){p=fin?5:0;txt='en parte'}else txt='afuera'}
+  items.push({label:'Estacionamiento',txt,p});pts+=p}
+ if(S.crash)items.push({label:'Choques con paredes',txt:S.crash+' (no restan, pero en la competencia podés perder la vuelta)',p:0});
+ return{items,pts:Math.max(0,pts)}}
+function endCheck(){if(ended)return;if($('limit').checked&&S.t>=LIMIT){endAttempt('Se terminaron los 3 minutos');return}
+ if(prog&&prog.done){S.still=Math.abs(S.v)<.004?S.still+DT:0;if(S.still>.4)endAttempt(prog.err?'El programa tuvo un error':'El auto terminó')}}
+function endAttempt(why){ended=true;running=false;GEN++;waits=[];stopMotors();syncRun();const sc=scoreNow(true);
+ attempts.unshift({n:attempts.length+1,ch:challenge,pts:sc.pts,laps:S.laps,t:S.lapT[2]??null,tt:S.t,why});showMsg(why+' · '+sc.pts+' puntos · '+S.laps+' vueltas'+(S.lapT[2]?' en '+S.lapT[2].toFixed(2)+' s':''),!!(prog&&prog.err));renderScore();renderAtts()}
+
+/* ---------- bucle ---------- */
+let lastNow=performance.now(),acc=0,extStep=false;
+async function loop(){for(;;){const now=await new Promise(r=>requestAnimationFrame(r));const el=Math.min(.1,(now-lastNow)/1000);lastNow=now;
+ if(running&&!extStep){acc+=el*simSpeed;const t0=performance.now();while(acc>=DT&&running){let k=0;while(progBusy()&&k++<50)await macro();if(!running)break;const any=stepAll();acc-=DT;if(any)await macro();if(performance.now()-t0>34){acc=0;break}}}
+ draw();ui()}}
+
+/* ---------- dibujo ---------- */
+const cv=$('cv'),ctx=cv.getContext('2d');let cam={x:FW/2,y:FW/2,z:.2},W=0,H=0;
+function resize(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0)}
+function fit(){resize();cam.x=FW/2;cam.y=FW/2;cam.z=Math.min(W/(FW+200),H/(FW+200))}
+const sx=x=>(x-cam.x)*cam.z+W/2,sy=y=>(cam.y-y)*cam.z+H/2;
+function poly(A,fill,stroke){ctx.beginPath();A.forEach((v,i)=>i?ctx.lineTo(sx(v[0]),sy(v[1])):ctx.moveTo(sx(v[0]),sy(v[1])));ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.stroke()}}
+const rgb=a=>`rgb(${a[0]},${a[1]},${a[2]})`;
+function draw(){
+ if(!W)resize();ctx.clearRect(0,0,W,H);
+ ctx.fillStyle='#2c2c2c';ctx.fillRect(sx(-50),sy(FW+50),(FW+100)*cam.z,(FW+100)*cam.z);
+ ctx.drawImage(mat,sx(0),sy(FW),FW*cam.z,FW*cam.z);
+ const[x0,y0,x1,y1]=F.inner;ctx.lineWidth=Math.max(2,20*cam.z);ctx.strokeStyle='#2c2c2c';ctx.strokeRect(sx(x0),sy(y1),(x1-x0)*cam.z,(y1-y0)*cam.z);ctx.lineWidth=1;
+ // tramo de largada
+ ctx.fillStyle='rgba(228,0,43,.06)';ctx.fillRect(sx(x0),sy(y0),(x1-x0)*cam.z,y0*cam.z);
+ if(trail.length>1){ctx.lineWidth=2;for(let i=1;i<trail.length;i++){const a=trail[i-1],b=trail[i];ctx.strokeStyle=b[2]?'rgba(255,140,0,.7)':'rgba(228,0,43,.35)';ctx.beginPath();ctx.moveTo(sx(a[0]),sy(a[1]));ctx.lineTo(sx(b[0]),sy(b[1]));ctx.stroke()}ctx.lineWidth=1}
+ for(const o of objs){poly(objPoly(o),rgb(o.kind==='park'?ZC.MAGENTA:ZC[o.color]),'rgba(0,0,0,.6)');if(editMode&&sel===o){ctx.lineWidth=3;poly(objPoly(o),null,'#e4002b');ctx.lineWidth=1}}
+ // flecha del sentido
+ const sg=F.dir==='ccw'?1:-1;ctx.strokeStyle='rgba(0,0,0,.25)';ctx.lineWidth=Math.max(2,14*cam.z);ctx.beginPath();ctx.arc(sx(1500),sy(1500),(Math.min(x1-x0,y1-y0)/2-120)*cam.z,0,Math.PI*1.5,sg>0);ctx.stroke();ctx.lineWidth=1;
+ ctx.fillStyle='rgba(0,0,0,.45)';ctx.font=`700 ${Math.max(11,70*cam.z)}px Archivo,sans-serif`;ctx.textAlign='center';ctx.fillText(F.dir==='ccw'?'antihorario':'horario',sx(1500),sy(1500)+20*cam.z);
+ // lidar
+ if(S.scan&&ports[S.scan.port]&&ports[S.scan.port].t==='lidar'){ctx.fillStyle='rgba(30,90,200,.7)';const sc=S.scan;for(let i=0;i<360;i+=2){const d=sc.out[i];if(!d)continue;const a=sc.th-i*Math.PI/180;ctx.fillRect(sx(sc.ox+Math.cos(a)*d)-1,sy(sc.oy+Math.sin(a)*d)-1,2.5,2.5)}}
+ // auto
+ const wl=P.wd,ww=Math.min(28,P.wid*.18),hw=P.wid/2-ww/2,d=(MT.B.pos+P.sbias)*Math.PI/180;
+ for(const s of[1,-1]){poly(rectR(-wl/2,s*hw-ww/2,wl/2,s*hw+ww/2),'#1a1a1a');const[cx,cy]=toW(P.wb,s*hw),a=S.th-d;poly(boxPoly(cx,cy,a,wl/2,ww/2),'#1a1a1a')}
+ poly(carPoly(),'rgba(250,250,250,.85)','#111');
+ const[ax,ay]=toW(P.len-P.back-15,0),[bx,by]=toW(10,0);ctx.strokeStyle='#e4002b';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(sx(bx),sy(by));ctx.lineTo(sx(ax),sy(ay));ctx.stroke();ctx.lineWidth=1;
+ const[hx,hy]=toW(40,0);ctx.fillStyle=S.led?(ZC[S.led]?rgb(ZC[S.led]):'#fff'):'#555';ctx.beginPath();ctx.arc(sx(hx),sy(hy),Math.max(2,9*cam.z),0,7);ctx.fill();
+ for(const p of SPORTS){const c=ports[p];if(!c||c.t==='none')continue;const[x,y]=toW(c.x,c.y);
+  if(c.t==='us'||c.t==='tof'){const dd=readDist(p),a=S.th-c.a*Math.PI/180;poly(boxPoly(x,y,a,6,c.t==='us'?18:7),c.t==='us'?'#2b6cb0':'#7a3cc8');ctx.strokeStyle=c.t==='us'?'rgba(30,90,200,.45)':'rgba(122,60,200,.6)';ctx.setLineDash([5,5]);ctx.beginPath();ctx.moveTo(sx(x),sy(y));ctx.lineTo(sx(x+Math.cos(a)*dd),sy(y+Math.sin(a)*dd));ctx.stroke();ctx.setLineDash([])}
+  else if(c.t==='lidar'){ctx.fillStyle='#222';ctx.beginPath();ctx.arc(sx(x),sy(y),Math.max(3,30*cam.z),0,7);ctx.fill()}
+  else if(c.t==='camera'){poly(boxPoly(x,y,S.th,8,14),'#111');ctx.strokeStyle='rgba(0,0,0,.18)';for(const s of[1,-1]){const a=S.th+s*CAMFOV*Math.PI/360;ctx.beginPath();ctx.moveTo(sx(x),sy(y));ctx.lineTo(sx(x+Math.cos(a)*900),sy(y+Math.sin(a)*900));ctx.stroke()}}
+  else if(c.t==='color_d'){const rd=readColor(c);ctx.fillStyle=`rgb(${rd.r*2.55|0},${rd.g*2.55|0},${rd.b*2.55|0})`;ctx.strokeStyle='#e4002b';ctx.beginPath();ctx.arc(sx(x),sy(y),Math.max(3,6*cam.z),0,7);ctx.fill();ctx.stroke()}}
+ if(editMode&&sel==='robot'){ctx.lineWidth=3;poly(carPoly(),null,'#e4002b');ctx.lineWidth=1}}
+function fmtT(t){const m=Math.floor(t/60),s=t-m*60;return m+':'+(s<10?'0':'')+s.toFixed(1)}
+let uiT=0;
+function ui(){
+ const sc=scoreNow(false);$('bp').textContent=sc.pts;$('bl').textContent=S.laps+'/3';$('bt').textContent=fmtT(S.t);
+ $('sv').textContent=Math.round(Math.abs(S.v)*1000)+' mm/s';$('sh').textContent=(Math.round(S.gH*10)/10)+'°';$('sst').textContent=(Math.round(MT.B.pos*10)/10)+'°';$('sk').textContent=S.crash;
+ $('ss').textContent=ended?'Terminado':running?(prog&&prog.done?'Programa terminado':S.skid?'Corriendo · se abre en la curva':S.slip?'Corriendo · patina':'Corriendo'):S.t>0?'Pausado':'Listo';
+ $('disp').style.display=S.disp?'block':'none';$('disp').textContent='hub: '+S.disp;
+ const now=performance.now();if(now-uiT<90)return;uiT=now;
+ let h=`<div><b>A</b><span>Tracción</span><span>${Math.round(MT.A.pos)}° · ${Math.round(Math.abs(S.v)*1000)} mm/s</span></div><div><b>B</b><span>Dirección</span><span>${(Math.round(MT.B.pos*10)/10)}°</span></div>`;
+ let camPort=null;
+ for(const p of SPORTS){const c=ports[p];if(!c||c.t==='none')continue;let name=DEV[c.t].split(' (')[0],val='';
+  if(c.t==='us'||c.t==='tof')val=readDist(p)+' mm';else if(c.t==='lidar'){const s=readLidar(p);val=`↑${s[0]} →${s[90]} ←${s[270]}`}
+  else if(c.t==='camera'){camPort=p;const b=readCamera(p);val=b.length+' objeto'+(b.length===1?'':'s')}
+  else if(c.t==='color_d'){const r=readColor(c);name='Color abajo';val=`<i style="background:rgb(${r.r*2.55|0},${r.g*2.55|0},${r.b*2.55|0})"></i>${classify(r)}`}
+  h+=`<div><b>${p}</b><span>${name}</span><span>${val}</span></div>`}
+ $('sens').innerHTML=h;drawCam(camPort);drawChart();renderScore()}
+function drawCam(port){const c=$('camv'),r=c.getBoundingClientRect(),d=devicePixelRatio||1;if(!r.width)return;c.width=r.width*d;c.height=r.height*d;const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);
+ const s=Math.min(r.width/CAMW,r.height/CAMH),ox=(r.width-CAMW*s)/2,oy=(r.height-CAMH*s)/2;
+ g.fillStyle='#222';g.fillRect(ox,oy,CAMW*s,CAMH*s);
+ if(!port){g.fillStyle='#999';g.font='13px Archivo,sans-serif';g.fillText('Sin cámara conectada',ox+10,oy+20);return}
+ g.fillStyle='#3a3a3a';g.fillRect(ox,oy+CAMH*s/2,CAMW*s,CAMH*s/2);
+ for(const b of readCamera(port)){g.fillStyle=rgb(ZC[b.color]);g.fillRect(ox+(b.x-b.w/2)*s,oy+(b.y-b.h/2)*s,b.w*s,b.h*s);g.fillStyle='#fff';g.font='11px Archivo,sans-serif';g.fillText(b.x+','+b.y,ox+(b.x-b.w/2)*s,oy+(b.y-b.h/2)*s-3)}
+ g.strokeStyle='rgba(255,255,255,.3)';g.beginPath();g.moveTo(ox+CAMW*s/2,oy);g.lineTo(ox+CAMW*s/2,oy+CAMH*s);g.stroke()}
+const PCOL=['#e4002b','#1e5ac8','#1ea046','#b26b00','#7a3cc8'];
+function drawChart(){const c=$('chart'),r=c.getBoundingClientRect(),d=devicePixelRatio||1;if(!r.width)return;c.width=r.width*d;c.height=r.height*d;const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);const w=r.width,hh=r.height;
+ g.clearRect(0,0,w,hh);g.strokeStyle='#8884';g.beginPath();g.moveTo(0,hh/2);g.lineTo(w,hh/2);g.stroke();
+ const series=[...plots.entries()].slice(0,5);if(!series.length){g.fillStyle='#888';g.font='13px Archivo,sans-serif';g.fillText('Usá plot("nombre", valor) para graficar.',8,18);return}
+ let mx=1;for(const[,s]of series)for(const p of s)mx=Math.max(mx,Math.abs(p[1]));mx=Math.ceil(mx);
+ series.forEach(([n,s],i)=>{g.strokeStyle=PCOL[i];g.lineWidth=1.5;g.beginPath();s.forEach((p,j)=>{const x=w-(S.t-p[0])/10*w,y=hh/2-p[1]/mx*(hh/2-6);j?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();g.fillStyle=PCOL[i];g.font='12px Archivo,sans-serif';g.fillText(n+' '+(s.length?Math.round(s.at(-1)[1]*10)/10:''),6+i*120,14)});
+ g.fillStyle='#888';g.fillText('±'+mx,w-40,hh-6)}
+function renderScore(){const sc=scoreNow(ended);$('score').innerHTML='<table class="t"><tbody>'+sc.items.map(i=>`<tr><td>${i.label}</td><td>${i.txt}</td><td class="${i.p>0?'ok':''}">${i.p}</td></tr>`).join('')+`<tr><td colspan="2"><b>Total</b> · puntaje simplificado, inspirado en el reglamento</td><td><b>${sc.pts}</b></td></tr></tbody></table>`}
+function renderAtts(){$('atts').innerHTML=attempts.length?'<table class="t"><thead><tr><th>#</th><th>Desafío</th><th>Puntos</th><th>3 vueltas</th><th>Cómo terminó</th></tr></thead><tbody>'+attempts.map(a=>`<tr><td>${a.n}</td><td>${a.ch==='open'?'Abierto':'Obstáculos'}</td><td>${a.pts}</td><td>${a.t?a.t.toFixed(2)+' s':'—'}</td><td>${a.why}</td></tr>`).join('')+'</tbody></table>':'Todavía no hay intentos.'}
+function renderDraw(){const d=F.d;$('draw').innerHTML=`Sentido <b>${F.dir==='ccw'?'antihorario':'horario'}</b> · pasillos: sur ${d.S}, este ${d.E}, norte ${d.N}, oeste ${d.W} mm`+(challenge==='obs'?` · ${objs.filter(o=>o.kind==='pillar').length} señales`:'')+'. El auto no sabe nada de esto: lo tiene que descubrir con sus sensores.'}
+
+/* ---------- consola ---------- */
+let outN=0;
+function out(t,cls){const o=$('out'),d=document.createElement('div');if(cls)d.className=cls;d.textContent=(S.t!=null?'['+S.t.toFixed(2)+'] ':'')+t;o.appendChild(d);if(++outN>400){o.firstChild.remove();outN--}o.scrollTop=o.scrollHeight}
+function showMsg(t,err){const m=$('msg');m.textContent=t;m.className=err?'err':'';m.style.display='block'}
+function hideMsg(){$('msg').style.display='none'}
+
+/* ---------- ejemplos ---------- */
+const EX={
+ abierto:{name:'1 · Desafío abierto: giróscopo + ultrasonidos',ch:'open',preset:'basico',code:String.raw`// Desafío abierto: 3 vueltas por el centro del pasillo, sin chocar.
+// Rumbo con el giróscopo y distancias a las paredes con ultrasonidos.
+const hub = new PrimeHub();
+const traccion = new Motor(Port.A);           // motor de tracción (atrás)
+const direccion = new Servo(Port.B);          // servo de la dirección: + = derecha
+const frente = new UltrasonicSensor(Port.C);
+const izq = new UltrasonicSensor(Port.D);
+const der = new UltrasonicSensor(Port.E);
+
+const VEL = 700;                              // mm/s
+const KH = 1.8;                               // grados de dirección por grado de error de rumbo
+const KL = 0.05;                              // grados de rumbo por mm descentrado
+const R = EJE_ENTRE / Math.tan(GIRO_MAX * Math.PI / 180);   // radio de giro a fondo (mm)
+const ABIERTO = 1400;                         // si un costado mide más, hay una esquina
+
+let rumbo = 0, sentido = 0, giros = 0, enGiro = false;
+const dF0 = frente.distance();                // distancia al frente en la largada: ahí hay que volver a frenar
+traccion.run(VEL * GRADOS_POR_MM);            // el motor gira en °/s: lo paso desde mm/s
+
+while (true) {
+  const g = hub.imu.heading();
+  const dF = frente.distance(), dI = izq.distance(), dD = der.distance();
+
+  // ¿horario o antihorario? Lo dice la primera esquina: se abre el lado de adentro
+  if (sentido === 0 && dF < 1500) {
+    if (dI > ABIERTO) { sentido = -1; print('Sentido: antihorario'); }
+    else if (dD > ABIERTO) { sentido = 1; print('Sentido: horario'); }
+  }
+  // esquina: el lado de adentro está abierto y la pared de enfrente cerca → 90° más
+  const adentro = sentido < 0 ? dI : dD;
+  if (!enGiro && sentido !== 0 && giros < 12 && adentro > ABIERTO && dF < 250 + R) {
+    rumbo += 90 * sentido; giros++; enGiro = true;
+    print('Giro', giros, '· vuelta', Math.ceil(giros / 4));
+  }
+  if (enGiro && Math.abs(g - rumbo) < 10) enGiro = false;
+
+  // en las rectas, centrarse cuando ve las dos paredes
+  let objetivo = rumbo;
+  if (!enGiro && dI < 1100 && dD < 1100) objetivo += Math.max(-15, Math.min(15, KL * (dD - dI)));
+  direccion.angle(Math.max(-GIRO_MAX, Math.min(GIRO_MAX, KH * (objetivo - g))));
+
+  // final: después del giro 12 frena cuando el frente mide lo mismo que en la largada
+  if (giros === 12 && !enGiro && dF < dF0 + 120) break;
+  plot('error de rumbo', g - objetivo);
+  await wait(10);
+}
+traccion.brake();
+await wait(800);   // esperar a que frene: al terminar el programa los motores quedan libres
+direccion.angle(0);
+print('Fin');
+`},
+ obstaculos:{name:'2 · Con obstáculos: perseguir un punto al costado de cada señal',ch:'obs',preset:'camara',code:String.raw`// Desafío con obstáculos.
+// Con la cámara se estima dónde está la señal (distancia por su alto en píxeles,
+// costado por su x) y se apunta a un punto AL COSTADO correcto:
+//   roja  → punto a su derecha (la señal queda a la izquierda del auto)
+//   verde → punto a su izquierda
+// Para llegar al punto se usa "pure pursuit": el ángulo de dirección que hace pasar el eje trasero por él.
+// Sin señal a la vista: rumbo con el giróscopo y centrado con los ultrasonidos, como en el desafío abierto.
+// Si queda trabado, retrocede y vuelve a intentar.
+//
+// Es un punto de partida: completa las 3 vueltas en muchos sorteos, pero falla cuando justo
+// después de una esquina hay una señal pegada a la pared de afuera (no llega a correrse a tiempo).
+// Ideas para mejorarlo: girar más abierto o más cerrado según la señal que viene, bajar la velocidad
+// cerca de las señales, y estacionar al final (las paredes magenta se ven con cam.blobs(Color.MAGENTA)).
+const hub = new PrimeHub();
+const traccion = new Motor(Port.A);
+const direccion = new Servo(Port.B);
+const frente = new UltrasonicSensor(Port.C), izq = new UltrasonicSensor(Port.D), der = new UltrasonicSensor(Port.E);
+const cam = new Camera(Port.F);
+
+const VEL = 400;            // mm/s
+const KH = 1.8, KL = 0.05;  // rumbo y centrado (como el ejemplo 1)
+const LADO = 175;           // a cuántos mm del centro de la señal pasa el centro del auto
+const CAM_X = 190;          // la cámara está 190 mm delante del eje trasero
+const AGRESIVO = 2;         // >1: llega al costado de la señal antes de tenerla al lado
+const R = EJE_ENTRE / Math.tan(GIRO_MAX * Math.PI / 180);
+const FP = (cam.width / 2) / Math.tan(cam.fov / 2 * Math.PI / 180);   // distancia focal en píxeles
+const lim = (v, m) => Math.max(-m, Math.min(m, v));
+const grados = r => r * 180 / Math.PI;
+const mm = () => traccion.angle() / GRADOS_POR_MM;  // odómetro
+
+let rumbo = 0, sentido = 0, giros = 0, enGiro = false, ultimoGiro = -1e9;
+let pasandoHasta = -1;      // mientras la señal está al costado (ya no se ve) sigue derecho
+let antes = null, reloj = new StopWatch();   // para detectar si quedó trabado
+const dF0 = frente.distance();
+traccion.run(VEL * GRADOS_POR_MM);
+
+while (true) {
+  const g = hub.imu.heading();
+  const dF = frente.distance(), dI = izq.distance(), dD = der.distance();
+
+  if (sentido === 0 && dF < 1500) {
+    if (dI > 1400) sentido = -1; else if (dD > 1400) sentido = 1;
+    if (sentido) print('Sentido:', sentido < 0 ? 'antihorario' : 'horario');
+  }
+  const adentro = sentido < 0 ? dI : dD;
+  if (!enGiro && sentido !== 0 && giros < 12 && adentro > 1400 && dF < 360 + R && mm() - ultimoGiro > 1500 && Math.abs(g - rumbo) < 25) {
+    rumbo += 90 * sentido; giros++; enGiro = true; ultimoGiro = mm();   // no girar dos veces en la misma esquina
+  }
+  if (enGiro && Math.abs(g - rumbo) < 12) enGiro = false;
+
+  // la señal más cercana que esté en ESTE pasillo (más cerca que la pared de enfrente)
+  let señal = null;
+  if (Math.abs(g - rumbo) < 35) for (const b of cam.blobs(Color.RED, Color.GREEN)) {
+    const dist = FP * 100 / b.h;                     // las señales miden 100 mm de alto
+    if (b.h > 12 && dist < dF + 100) { señal = { b, dist, lat: (b.x - cam.width / 2) / FP * dist }; break; }
+  }
+
+  let giro;
+  if (señal) {
+    const lado = señal.b.color === Color.RED ? 1 : -1;
+    const adelante = señal.dist + CAM_X, costado = señal.lat + lado * LADO;
+    const ld = Math.hypot(adelante, costado), alfa = Math.atan2(costado, adelante);
+    giro = AGRESIVO * grados(Math.atan(2 * EJE_ENTRE * Math.sin(alfa) / ld));     // pure pursuit
+    if (señal.dist < 450) pasandoHasta = mm() + señal.dist + 120;
+  } else {
+    let objetivo = rumbo;
+    if (mm() < pasandoHasta) objetivo = rumbo;     // al lado de la señal: derecho, sin centrar
+    else if (!enGiro && dI < 1100 && dD < 1100) objetivo += lim(KL * (dD - dI), 20);
+    giro = KH * (objetivo - g);
+  }
+  // seguridad: no rozar las paredes
+  if (dI < 30) giro = Math.max(giro, 6);
+  if (dD < 30) giro = Math.min(giro, -6);
+  direccion.angle(lim(giro, GIRO_MAX));
+
+  // ¿trabado contra una señal o una pared? Si las ruedas patinan el encoder sigue contando,
+  // así que miro si las distancias de los ultrasonidos cambiaron en medio segundo.
+  if (reloj.time() > 400) {
+    const ahora = [dF, dI, dD];
+    if (antes && ahora.every((d, i) => Math.abs(d - antes[i]) < 25)) {
+      print('Trabado: retrocedo y vuelvo a intentar');
+      direccion.angle(0);
+      await traccion.run_angle(VEL * GRADOS_POR_MM, -550 * GRADOS_POR_MM);
+      traccion.run(VEL * GRADOS_POR_MM);
+    }
+    antes = ahora; reloj.reset();
+  }
+
+  // final: ya en el tramo de largada (700 mm después del último giro) y a la misma distancia del frente que al largar
+  if (giros === 12 && !enGiro && mm() - ultimoGiro > 700 && dF < dF0 + 120) break;
+  await wait(10);
+}
+traccion.brake();
+await wait(800);   // esperar a que frene: al terminar el programa los motores quedan libres
+direccion.angle(0);
+print('Fin. Falta estacionar: ¡te queda a vos!');
+`},
+ camara:{name:'3 · Cámara: ver qué detecta',ch:'obs',preset:'camara',code:String.raw`// Anda despacio y escribe lo que ve la cámara cada medio segundo.
+// Mirá también el panel "Cámara" abajo: muestra los mismos rectángulos que devuelve blobs().
+// Tip: con "Editar" podés arrastrar las señales delante del auto.
+const traccion = new Motor(Port.A);
+const direccion = new Servo(Port.B);
+const cam = new Camera(Port.F);
+const FP = (cam.width / 2) / Math.tan(cam.fov / 2 * Math.PI / 180);   // distancia focal en píxeles
+traccion.run(150 * GRADOS_POR_MM);
+direccion.angle(0);
+for (let i = 0; i < 16; i++) {
+  const vistos = cam.blobs();
+  if (!vistos.length) print('no ve nada');
+  for (const b of vistos) print(b.color, 'x', b.x, 'alto', b.h, 'px → a unos', Math.round(FP * 100 / b.h), 'mm');
+  await wait(500);
+}
+traccion.brake();
+await wait(800);   // esperar a que frene: al terminar el programa los motores quedan libres
+`},
+ lidar:{name:'4 · LiDAR: el desafío abierto con un escaneo 360°',ch:'open',preset:'lidar',code:String.raw`// Igual que el ejemplo 1, pero las distancias salen del LiDAR:
+// scan()[0] = adelante, [90] = derecha, [270] = izquierda (mm, 0 = sin eco)
+const hub = new PrimeHub();
+const traccion = new Motor(Port.A);
+const direccion = new Servo(Port.B);
+const lidar = new Lidar(Port.C);
+
+const VEL = 800, KH = 1.8, KL = 0.05;
+const R = EJE_ENTRE / Math.tan(GIRO_MAX * Math.PI / 180);
+// el promedio de unos grados alrededor de un ángulo (más estable que una sola medida)
+const medir = (s, a) => { let t = 0, n = 0; for (let k = -3; k <= 3; k++) { const d = s[(a + k + 360) % 360]; if (d) { t += d; n++; } } return n ? t / n : 8000; };
+
+let rumbo = 0, sentido = 0, giros = 0, enGiro = false;
+await wait(150);                                   // primer escaneo completo
+const dF0 = medir(lidar.scan(), 0) - 140;
+traccion.run(VEL * GRADOS_POR_MM);
+while (true) {
+  const g = hub.imu.heading(), s = lidar.scan();
+  const dF = medir(s, 0) - 140, dI = medir(s, 270) - 80, dD = medir(s, 90) - 80;   // desde el frente y los costados del auto
+  if (sentido === 0 && dF < 1500) { if (dI > 1400) sentido = -1; else if (dD > 1400) sentido = 1; }
+  const adentro = sentido < 0 ? dI : dD;
+  if (!enGiro && sentido && giros < 12 && adentro > 1400 && dF < 320 + R) { rumbo += 90 * sentido; giros++; enGiro = true; }
+  if (enGiro && Math.abs(g - rumbo) < 10) enGiro = false;
+  let objetivo = rumbo;
+  if (!enGiro && dI < 1100 && dD < 1100) objetivo += Math.max(-15, Math.min(15, KL * (dD - dI)));
+  direccion.angle(Math.max(-GIRO_MAX, Math.min(GIRO_MAX, KH * (objetivo - g))));
+  if (giros === 12 && !enGiro && dF < dF0 + 120) break;
+  await wait(20);
+}
+traccion.brake();
+await wait(800);   // esperar a que frene: al terminar el programa los motores quedan libres
+`},
+ basico:{name:'5 · Primeros pasos: velocidad y dirección',ch:'open',preset:'basico',code:String.raw`// Prueba la dirección: un tramo recto, una curva a fondo y medir el radio
+const hub = new PrimeHub();
+const traccion = new Motor(Port.A);
+const direccion = new Servo(Port.B);
+print('Velocidad máxima', VMAX, 'mm/s · radio teórico', Math.round(EJE_ENTRE / Math.tan(GIRO_MAX * Math.PI / 180)), 'mm');
+
+direccion.angle(0);
+await traccion.run_angle(400 * GRADOS_POR_MM, 300 * GRADOS_POR_MM);   // 300 mm a 400 mm/s
+direccion.angle(-GIRO_MAX);                                            // a fondo a la izquierda
+traccion.run(300 * GRADOS_POR_MM);
+const a0 = traccion.angle();
+while (hub.imu.heading() > -30) await wait(5);                         // hasta girar 30° (el pasillo puede ser angosto)
+const arco = (traccion.angle() - a0) / GRADOS_POR_MM;
+print('Para 30° anduvo', Math.round(arco), 'mm → radio ≈', Math.round(arco / (Math.PI / 6)), 'mm');
+direccion.angle(0);
+traccion.brake();
+await wait(800);   // esperar a que frene: al terminar el programa los motores quedan libres
+direccion.angle(0);
+`},
+ blanco:{name:'Programa en blanco',ch:null,preset:null,code:String.raw`const hub = new PrimeHub();
+const traccion = new Motor(Port.A);
+const direccion = new Servo(Port.B);
+
+// tu programa acá
+
+`}};
+
+/* ---------- ayuda ---------- */
+$('p-api').innerHTML=`<h2>API · estilo Pybricks</h2>
+<p>JavaScript con los nombres de Pybricks. Todo lo que tarda se espera con <code>await</code>, y cada bucle necesita un <code>await wait(10)</code> adentro. Unidades: mm, grados, ms. <b>Ángulos + = derecha (horario)</b>.</p>
+<h3>Tracción (puerto A)</h3>
+<p><code>const traccion = new Motor(Port.A)</code> · <code>traccion.run(vel)</code> en °/s del motor · usá <code>GRADOS_POR_MM</code> para pasar de mm a grados: <code>traccion.run(600 * GRADOS_POR_MM)</code><br>
+<code>await traccion.run_angle(vel, grados)</code> · <code>traccion.dc(70)</code> % sin control de velocidad · <code>traccion.brake()</code> · <code>traccion.stop()</code> · <code>traccion.angle()</code> encoder · <code>traccion.speed()</code></p>
+<h3>Dirección (puerto B)</h3>
+<p><code>const direccion = new Servo(Port.B)</code> · <code>direccion.angle(15)</code> gira las ruedas 15° a la derecha (se mueve a la velocidad del servo) · <code>direccion.current()</code><br>
+O con un motor con encoder: <code>new Motor(Port.B)</code> y <code>run_target</code> / <code>track_target</code>.</p>
+<h3>Sensores</h3>
+<p><code>new UltrasonicSensor(Port.C).distance()</code> mm (también sirve para el ToF) · <code>new Lidar(Port.C).scan()</code> → 360 distancias, <code>[0]</code> adelante, <code>[90]</code> derecha · <code>.distance(ángulo)</code><br>
+<code>const cam = new Camera(Port.F)</code> · <code>cam.blobs()</code> → [{color, x, y, w, h, area}] del más grande al más chico · <code>cam.blobs(Color.RED, Color.GREEN)</code> filtra · <code>cam.largest(Color.RED)</code> · <code>cam.width</code> = 320, <code>cam.height</code> = 240<br>
+<code>new ColorSensor(Port.G).color()</code> → <code>Color.ORANGE</code>, <code>Color.BLUE</code>, <code>Color.WHITE</code>… (las líneas de las esquinas) · <code>.hsv()</code> · <code>.reflection()</code><br>
+<code>hub.imu.heading()</code> rumbo en grados · <code>hub.imu.reset_heading(0)</code></p>
+<h3>Constantes del auto</h3>
+<p><code>RUEDA</code> diámetro · <code>EJE_ENTRE</code> distancia entre ejes · <code>GIRO_MAX</code> · <code>REDUCCION</code> · <code>GRADOS_POR_MM</code> · <code>VMAX</code> mm/s</p>
+<h3>Tiempo y tareas</h3>
+<p><code>await wait(10)</code> · <code>new StopWatch()</code> · <code>await multitask(a(), b())</code> · <code>print(...)</code> · <code>plot('nombre', valor)</code> · <code>TIEMPO</code></p>
+<h3>Reglas que conviene saber</h3>
+<p>Mesa de 3 × 3 m. El auto no sabe el sentido ni el ancho de los pasillos: lo descubre. En las esquinas hay una línea azul y una naranja: yendo antihorario aparece primero la azul, yendo horario la naranja. Hay que dar 3 vueltas en 3 minutos.</p>`;
+
+/* ---------- interfaz ---------- */
+function rowHTML(d){const[g,k,l,mn,mx,st,u]=d;return`<div class="prm"><label for="n-${k}">${l}</label><div class="num"><input id="n-${k}" type="number" min="${mn}" max="${mx}" step="${st}"><em>${u}</em></div><input id="r-${k}" type="range" min="${mn}" max="${mx}" step="${st}" aria-label="${l}"></div>`}
+for(const g of['robot','real'])$('g-'+g).innerHTML=DEFS.filter(d=>d[0]===g).map(rowHTML).join('');
+for(const d of DEFS){const k=d[1];const f=e=>{const v=clamp(+e.target.value,d[3],d[4]);if(isNaN(v))return;P[k]=v;$('r-'+k).value=v;$('n-'+k).value=v;changed()};$('r-'+k).oninput=f;$('n-'+k).onchange=f}
+$('motor').innerHTML=Object.entries(MOTORS).map(([k,m])=>`<option value="${k}">${m.name} · ${Math.round(m.w0/6)} rpm</option>`).join('');
+$('motor').onchange=e=>{P.motor=e.target.value;changed()};
+$('models').innerHTML=Object.entries(PRESETS).map(([k,m])=>`<button data-k="${k}">${m.name}<small>${m.desc}</small></button>`).join('');
+$('models').onclick=e=>{const b=e.target.closest('button');if(b){loadPresetQuiet(b.dataset.k);changed()}};
+function loadPresetQuiet(k){const pr=PRESETS[k];presetKey=k;P={...DEFAULT,...pr.P,motor:pr.motor||'dc'};ports=JSON.parse(JSON.stringify(pr.ports));setUI()}
+function setUI(){for(const d of DEFS){$('r-'+d[1]).value=P[d[1]];$('n-'+d[1]).value=P[d[1]]}$('motor').value=P.motor;$('models').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.k===presetKey));renderPorts();derived()}
+function renderPorts(){let h='<table class="t"><tbody>'+`<tr><td><b>A</b></td><td>Motor de tracción · ${MOTORS[P.motor].name}</td></tr><tr><td><b>B</b></td><td>Dirección · servo (o motor con encoder)</td></tr>`;
+ for(const p of SPORTS){const c=ports[p]||{t:'none'};
+  h+=`<tr><td><b>${p}</b></td><td><select data-p="${p}" data-f="t">${Object.entries(DEV).map(([k,v])=>`<option value="${k}"${k===c.t?' selected':''}>${v}</option>`).join('')}</select>`;
+  if(c.t!=='none')h+=`<div class="xy"><label>x adelante<input type="number" data-p="${p}" data-f="x" value="${c.x??100}"></label><label>y izquierda<input type="number" data-p="${p}" data-f="y" value="${c.y??0}"></label>${c.t==='us'||c.t==='tof'?`<label>ángulo<input type="number" data-p="${p}" data-f="a" value="${c.a??0}"></label>`:c.t==='camera'||c.t==='color_d'?`<label>altura<input type="number" data-p="${p}" data-f="h" value="${c.h??(c.t==='camera'?120:10)}"></label>`:'<span></span>'}</div>`;
+  h+='</td></tr>'}
+ $('ports').innerHTML=h+'</tbody></table>';
+ $('ports').querySelectorAll('[data-p]').forEach(el=>el.onchange=()=>{const p=el.dataset.p,f=el.dataset.f;if(f==='t'){const t=el.value;ports[p]={t,x:t==='lidar'?70:t==='camera'?190:t==='color_d'?150:200,y:0,a:0,h:t==='camera'?120:10}}else ports[p][f]=+el.value;renderPorts();changed()})}
+function derived(){const mt=MOTORS[P.motor],vmax=mt.w0*.95/P.gear*Math.PI*P.wd/360,R=P.wb/Math.tan(P.steer*Math.PI/180),vc=Math.sqrt(P.mu*G*.9*R/1000)*1000;
+ $('derived').innerHTML=`Velocidad máxima <b>${Math.round(vmax)} mm/s</b> · radio de giro a fondo <b>${Math.round(R)} mm</b> · a fondo, empieza a abrirse arriba de <b>${Math.round(vc)} mm/s</b>`+(P.len>300||P.wid>200?' <span class="warn">· pasa los 300 × 200 mm del reglamento</span>':'')}
+let saveT=0;function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem('felab-v1',JSON.stringify({P,ports,presetKey,challenge,seed,code:$('code').value}))}catch{}},300)}
+function changed(){derived();F=null;resetAttempt();save()}
+document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+b.dataset.t))};
+$('ex').innerHTML=Object.entries(EX).map(([k,e])=>`<option value="${k}">${e.name}</option>`).join('');
+const exNote=()=>{const e=EX[$('ex').value];$('exnote').textContent=e.preset?`Carga el auto “${PRESETS[e.preset].name}” y el ${CH[e.ch].name.toLowerCase()}.`:'Mantiene el auto y el desafío actuales.'};
+$('ex').onchange=exNote;$('exload').onclick=()=>loadExample($('ex').value);
+function loadExample(k){const e=EX[k];if(e.preset)loadPresetQuiet(e.preset);if(e.ch)setChallenge(e.ch,true);$('code').value=e.code;F=null;resetAttempt();save();out('Ejemplo cargado: '+e.name)}
+$('code').addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();e.target.setRangeText('  ',e.target.selectionStart,e.target.selectionEnd,'end')}});
+$('code').addEventListener('input',save);
+$('runcode').onclick=()=>{resetAttempt();start()};
+$('clearout').onclick=()=>{$('out').innerHTML='';outN=0};
+function setChallenge(c,quiet){challenge=c;$('ch-open').classList.toggle('on',c==='open');$('ch-obs').classList.toggle('on',c==='obs');$('mission').textContent=CH[c].desc;if(!quiet){F=null;resetAttempt();save()}}
+$('ch-open').onclick=()=>setChallenge('open');$('ch-obs').onclick=()=>setChallenge('obs');
+$('shuffle').onclick=()=>{seed=Math.floor(Math.random()*1e9);F=null;objsInit=null;startPose=null;resetAttempt();save();showMsg('Nuevo sorteo: '+(F.dir==='ccw'?'antihorario':'horario'))};
+function syncRun(){$('run').textContent=running?'Pausar':'Iniciar';$('run').classList.toggle('pri',running);$('run').classList.toggle('red',!running)}
+function start(){if(ended)resetAttempt();if(!prog){hideMsg();if(!startProgram())return}running=true;syncRun()}
+$('run').onclick=()=>{if(running){running=false;syncRun()}else start()};
+$('reset').onclick=()=>{resetAttempt();hideMsg()};
+function resetAttempt(){GEN++;waits=[];prog=null;running=false;const fresh=!F;placeAll();if(fresh){objsInit=null;startPose=null;paintField()}syncRun();renderScore();renderDraw()}
+$('speed').onchange=e=>simSpeed=+e.target.value;
+$('fit').onclick=fit;
+$('edit').onclick=()=>{editMode=!editMode;$('edit').classList.toggle('on',editMode);cv.classList.toggle('edit',editMode);if(editMode&&S.t>0)resetAttempt();if(!editMode)sel=null;$('hud').textContent=editMode?'Arrastrá señales o el auto · quedan como largada':'Arrastrá para mover · rueda para zoom'};
+let drag=null;
+const wpt=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left-W/2)/cam.z+cam.x,cam.y-(e.clientY-r.top-H/2)/cam.z]};
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);const[x,y]=wpt(e);
+ if(editMode){const o=[...objs].reverse().find(o=>inPoly(objPoly(o),x,y));if(o){sel=o;drag={kind:'obj',o,dx:o.x-x,dy:o.y-y};return}if(inPoly(carPoly(),x,y)){sel='robot';drag={kind:'robot',dx:S.x-x,dy:S.y-y};return}sel=null}
+ drag={kind:'pan',sx:e.clientX,sy:e.clientY,cx:cam.x,cy:cam.y}});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const[x,y]=wpt(e);
+ if(drag.kind==='pan'){cam.x=drag.cx-(e.clientX-drag.sx)/cam.z;cam.y=drag.cy+(e.clientY-drag.sy)/cam.z}
+ else if(drag.kind==='obj'){drag.o.x=clamp(x+drag.dx,0,FW);drag.o.y=clamp(y+drag.dy,0,FW)}else{S.x=clamp(x+drag.dx,0,FW);S.y=clamp(y+drag.dy,0,FW)}});
+cv.addEventListener('pointerup',()=>{if(drag&&drag.kind==='obj'){objsInit=objs.map(o=>({kind:o.kind,color:o.color,x:o.x,y:o.y,a:o.a,side:o.side}));objs.forEach(o=>{o.x0=o.x;o.y0=o.y})}
+ if(drag&&drag.kind==='robot'){startPose=[S.x,S.y,S.th];S.aPrev=Math.atan2(S.y-1500,S.x-1500)}drag=null});
+cv.addEventListener('wheel',e=>{e.preventDefault();const[x,y]=wpt(e),f=Math.exp(-e.deltaY*.0015);cam.z=clamp(cam.z*f,.05,5);const[x2,y2]=wpt(e);cam.x+=x-x2;cam.y+=y-y2},{passive:false});
+addEventListener('resize',()=>resize());
+
+(function init(){
+ let st=null;try{st=JSON.parse(localStorage.getItem('felab-v1'))}catch{}
+ if(st){P={...DEFAULT,...st.P};ports=st.ports||ports;presetKey=st.presetKey||'camara';challenge=st.challenge||'open';seed=st.seed||seed;$('code').value=st.code||EX.abierto.code}
+ else{loadPresetQuiet('basico');$('code').value=EX.abierto.code}
+ $('ex').value='abierto';exNote();setChallenge(challenge,true);setUI();resetAttempt();fit();renderAtts();loop()})();
+window.fe={get S(){return S},get F(){return F},get objs(){return objs},get P(){return P},
+ async runFor(sec){const n=Math.round(sec/DT);extStep=true;running=true;for(let i=0;i<n&&!ended;i++){let k=0;while(progBusy()&&k++<50)await macro();if(stepAll())await macro()}extStep=false;running=false;syncRun();return{t:+S.t.toFixed(2),score:scoreNow(ended).pts,laps:S.laps,crash:S.crash,ended}},
+ start(){resetAttempt();hideMsg();return startProgram()},loadExample,setChallenge,shuffle(s){seed=s??Math.floor(Math.random()*1e9);F=null;resetAttempt()},score:()=>scoreNow(ended),read(p){cache.clear();return readAny(p)},rayAll,log:()=>[...$("out").children].map(d=>d.textContent),setCode(c){$('code').value=c}};
+</script>
+<script src="/simuladores/xprit.js"></script>
+</body>
+</html>

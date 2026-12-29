@@ -1,5 +1,6 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import jwt from 'jsonwebtoken';
+import { JWT_SECRET } from '../../../lib/clave-jwt';
 import prisma from '../../../lib/prisma';
 import { mkdir, writeFile } from 'fs/promises';
 import path from 'path';
@@ -23,7 +24,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     const token = authHeader.substring(7);
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'secret') as DecodedToken;
+    const decoded = jwt.verify(token, JWT_SECRET) as DecodedToken;
 
     // Only admin can approve robots
     if (!decoded.isAdmin) {

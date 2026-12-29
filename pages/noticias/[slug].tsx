@@ -1,77 +1,74 @@
-import { useRouter } from 'next/router'
 import Head from 'next/head'
 import Link from 'next/link'
+import { useRef, useState, type ReactElement } from 'react'
+import { remark } from 'remark'
+import html from 'remark-html'
+import { Encabezado, Sitio } from '../../components/xprit/Sitio'
+import { getNoticiaBySlugFromDB } from '../../lib/content'
+import { fotoDe, listarNovedades, type Novedad } from '../../lib/novedades'
 
-export default function Post() {
-  const router = useRouter()
-  const { slug } = router.query
+type Nota = { slug: string; titulo: string; fecha: string; resumen: string; foto: string | null; cuerpo: string; fotos: string[] }
 
-  // Demo content — en el futuro esto vendrá de MDX o CMS
-  const contentMap: { [key: string]: { title: string; date: string; content: string } } = {
-    'lanzamiento-robot-2024': {
-      title: 'Lanzamiento del nuevo robot de competición 2024',
-      date: '2024-11-01',
-      content: `
-        <p>Hoy nos complace anunciar el lanzamiento oficial de nuestro nuevo robot competitivo para la temporada 2024.</p>
-        <p>Este robot ha sido diseñado con innovaciones de última generación incluyendo:</p>
-        <ul>
-          <li>Sistema de tracción optimizado para mayor velocidad</li>
-          <li>Brazos manipuladores de precisión con 6 grados de libertad</li>
-          <li>Sistema de visión por computadora integrado</li>
-          <li>Batería de alto rendimiento con autonomía extendida</li>
-        </ul>
-        <p>El equipo ha trabajado incansablemente para llevar este proyecto a realidad. ¡Estamos listos para la competencia!</p>
-      `
-    },
-    'ruta-regional': {
-      title: 'Ruta a la regional: cronograma y preparación',
-      date: '2024-10-28',
-      content: `
-        <p>Aquí está el cronograma de nuestras actividades de preparación para la competencia regional:</p>
-        <p><strong>Noviembre:</strong> Pruebas de integración y calibración del robot</p>
-        <p><strong>Diciembre:</strong> Entrenamientos intensivos y simulaciones</p>
-        <p><strong>Enero:</strong> Competencia regional</p>
-        <p>Todos los miembros del equipo están comprometidos a dar lo mejor de sí.</p>
-      `
-    }
+export async function getStaticPaths() {
+  const notas = (await listarNovedades()).filter((n) => n.ruta)
+  return { paths: notas.map((n) => ({ params: { slug: n.slug } })), fallback: 'blocking' }
+}
+
+export async function getStaticProps({ params }: { params: { slug: string } }) {
+  const n = process.env.DATABASE_URL ? await getNoticiaBySlugFromDB(params.slug) : null
+  if (!n) return { notFound: true, revalidate: 10 }
+  const [d, m, a] = n.date.split('/').map(Number)
+  // El título ya está arriba: si el texto empieza repitiéndolo, se saca. remark-html limpia el HTML que venga en el texto.
+  const cuerpo = String(await remark().use(html).process(n.content.replace(/^\s*# .*\n/, '')))
+  const nota: Nota = {
+    slug: n.slug, titulo: n.title, resumen: n.excerpt, foto: fotoDe(n.mainImage) ?? null, cuerpo, fotos: n.photos ?? [],
+    fecha: new Date(Date.UTC(a, m - 1, d)).toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }),
   }
+  const otras = (await listarNovedades()).filter((x) => x.ruta && x.slug !== n.slug).slice(0, 2)
+  return { props: { nota, otras }, revalidate: 10 }
+}
 
-  const post = slug && typeof slug === 'string' ? contentMap[slug] : null
-
+export default function VerNota({ nota, otras }: { nota: Nota; otras: Novedad[] }) {
+  const visor = useRef<HTMLDialogElement>(null)
+  const [cual, setCual] = useState(0)
+  const total = nota.fotos.length
+  const pasar = (n: number) => setCual((c) => (c + n + total) % total)
   return (
     <>
       <Head>
-        <title>{post?.title || 'Noticia'} — XpriT Robotics</title>
-        <meta name="description" content={`${post?.title} | ${post?.date}`} />
+        <title>{`${nota.titulo} | XpriT`}</title>
+        <meta name="description" content={nota.resumen} />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta property="og:title" content={nota.titulo} />
+        <meta property="og:type" content="article" />
+        {nota.foto && <meta property="og:image" content={nota.foto} />}
       </Head>
-      <main className="min-h-screen p-8">
-        <div className="max-w-3xl mx-auto">
-          <Link href="/noticias" className="text-cyan-400 hover:text-cyan-300 mb-8 inline-block">
-            ← Volver a noticias
-          </Link>
-
-          {post ? (
-            <>
-              <h1 className="text-4xl font-bold mb-4 text-cyan-300">{post.title}</h1>
-              <p className="text-gray-500 mb-8">{post.date}</p>
-              
-              <article className="bg-gray-800 p-8 rounded-lg border border-gray-700 prose prose-invert max-w-none">
-                <div 
-                  className="space-y-4 text-gray-300 leading-relaxed"
-                  dangerouslySetInnerHTML={{ __html: post.content }}
-                />
-              </article>
-            </>
-          ) : (
-            <div className="text-center py-12">
-              <p className="text-gray-400 mb-4">Noticia no encontrada</p>
-              <Link href="/noticias" className="text-cyan-400 hover:text-cyan-300">
-                Volver a noticias
-              </Link>
-            </div>
+      <Encabezado />
+      <main>
+        <article className="w nota">
+          <p className="no-d"><Link href="/noticias">Noticias</Link>, {nota.fecha}</p>
+          <h1>{nota.titulo}</h1>
+          {nota.foto && <img className="nota-f" src={nota.foto} alt="" fetchPriority="high" />}
+          <div className="nota-c" dangerouslySetInnerHTML={{ __html: nota.cuerpo }} />
+          {total > 0 && (
+            <section aria-label="Fotos" className="nota-g">
+              {nota.fotos.map((f, i) => <button key={f} type="button" aria-label={`Ampliar foto ${i + 1} de ${total}`} onClick={() => { setCual(i); visor.current?.showModal() }}><img src={f} alt="" loading="lazy" /></button>)}
+            </section>
           )}
-        </div>
+        </article>
+        {otras.length > 0 && (
+          <section className="w sec"><h2>Más noticias</h2><div className="nota-o">{otras.map((o) => <Link key={o.slug} href={o.ruta!}><span className="no-d">{o.fecha}</span><h3>{o.titulo}</h3></Link>)}</div></section>
+        )}
       </main>
+      {total > 0 && (
+        <dialog ref={visor} className="visor" aria-label={`Foto ${cual + 1} de ${total}`} onClick={(e) => { if (e.target === visor.current) visor.current.close() }}
+          onKeyDown={(e) => { if (e.key === 'ArrowRight') pasar(1); if (e.key === 'ArrowLeft') pasar(-1) }}>
+          <img src={nota.fotos[cual]} alt={`Foto ${cual + 1} de ${total}`} />
+          <div>{total > 1 && <><button type="button" onClick={() => pasar(-1)}>Anterior</button><span>{cual + 1} de {total}</span><button type="button" onClick={() => pasar(1)}>Siguiente</button></>}<button type="button" onClick={() => visor.current?.close()}>Cerrar</button></div>
+        </dialog>
+      )}
     </>
   )
 }
+
+VerNota.getLayout = (page: ReactElement) => <Sitio>{page}</Sitio>

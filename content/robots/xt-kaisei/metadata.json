@@ -1,0 +1,87 @@
+{
+  "slug": "xt-kaisei",
+  "name": "XT Kaisei",
+  "category": "Minisumo Autónomo",
+  "description": "Minisumo de diseño abierto, pensado para empezar en robótica o como base para un robot de competencia.",
+  "mainImage": "",
+  "features": [
+    "Soportes para motores 050 y N20",
+    "Acepta casi cualquier placa que entre en el chasis",
+    "Base impresa en 3D o de otro material"
+  ],
+  "specs": [
+    {
+      "label": "Categoría",
+      "value": "Minisumo Autónomo"
+    },
+    {
+      "label": "Peso",
+      "value": "370 g"
+    },
+    {
+      "label": "Dimensiones",
+      "value": "98 x 98 mm"
+    },
+    {
+      "label": "Sensores",
+      "value": "5 x JS40F, 2 x QTR1A"
+    },
+    {
+      "label": "Motores",
+      "value": "050 (JSumo o Sobotz) o N20"
+    },
+    {
+      "label": "Batería",
+      "value": "LiPo 3S 350 mAh"
+    },
+    {
+      "label": "Placa electrónica",
+      "value": "XpriT, Arduino, ESP32, STM32 o Raspberry Pi Pico"
+    }
+  ],
+  "fotos": [
+    "https://raw.githubusercontent.com/FranJx/XpriT-Robots-OS/main/Robots/XT_Kaisei/img/Iso.png",
+    "https://raw.githubusercontent.com/FranJx/XpriT-Robots-OS/main/Robots/XT_Kaisei/img/Front.png",
+    "https://raw.githubusercontent.com/FranJx/XpriT-Robots-OS/main/Robots/XT_Kaisei/img/Side.png",
+    "https://raw.githubusercontent.com/FranJx/XpriT-Robots-OS/main/Robots/XT_Kaisei/img/Top.png",
+    "https://raw.githubusercontent.com/FranJx/XpriT-Robots-OS/main/Robots/XT_Kaisei/img/Close_Top.png"
+  ],
+  "abierto": {
+    "repo": "https://github.com/FranJx/XpriT-Robots-OS/tree/main/Robots/XT_Kaisei",
+    "licencia": "MIT",
+    "archivos": [
+      "Piezas en STL",
+      "Piezas y ensamblaje de SolidWorks"
+    ],
+    "componentes": [
+      [
+        "Sensores de distancia JS40F",
+        5
+      ],
+      [
+        "Sensores de línea QTR1A",
+        2
+      ],
+      [
+        "Motores 050 o N20",
+        2
+      ],
+      [
+        "Controladores de motor",
+        2
+      ],
+      [
+        "Placa de control",
+        1
+      ],
+      [
+        "Batería LiPo 3S 350 mAh",
+        1
+      ],
+      [
+        "Chasis impreso en 3D",
+        1
+      ]
+    ]
+  }
+}

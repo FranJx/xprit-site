@@ -12,10 +12,26 @@
     "Tracción de alto agarre con compuestos especiales"
   ],
   "specs": [
-    { "label": "Categoría", "value": "Seguidor de Línea / Velocista" },
-    { "label": "Torneo Internacional", "value": "RoboChallenge 2024, Bucarest (Rumania)" },
-    { "label": "Resultado", "value": "Top 30 Internacional" },
-    { "label": "Control", "value": "PID de alta frecuencia" },
-    { "label": "Estado", "value": "Robot de trayectoria internacional" }
-  ]
+    {
+      "label": "Categoría",
+      "value": "Seguidor de Línea / Velocista"
+    },
+    {
+      "label": "Torneo Internacional",
+      "value": "RoboChallenge 2024, Bucarest (Rumania)"
+    },
+    {
+      "label": "Resultado",
+      "value": "Top 30 Internacional"
+    },
+    {
+      "label": "Control",
+      "value": "PID de alta frecuencia"
+    },
+    {
+      "label": "Estado",
+      "value": "Robot de trayectoria internacional"
+    }
+  ],
+  "notaFoto": "La foto muestra un robot de este modelo. Speedy Bee, Speedy Green y María XT lo comparten."
 }

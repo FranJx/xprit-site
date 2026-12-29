@@ -4,10 +4,13 @@ require('dotenv').config({ path: '.env.local' });
 
 const { PrismaClient } = require('@prisma/client');
 
+// Borra los jugadores y sus resultados de la base que indique DATABASE_URL.
+if (!process.env.DATABASE_URL) throw new Error('Falta DATABASE_URL.');
+
 const prisma = new PrismaClient({
   datasources: {
     db: {
-      url: 'postgresql://postgres:BnwRqpcZvjHwFKYhKWYfeXeGoUHGkYJM@metro.proxy.rlwy.net:12906/railway'
+      url: process.env.DATABASE_URL
     }
   }
 });

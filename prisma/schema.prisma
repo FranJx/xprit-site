@@ -79,3 +79,79 @@ model GameResult {
   
   createdAt DateTime @default(now())
 }
+
+// ---------- Panel privado (/panel). Las tablas se crean con prisma/panel.sql ----------
+
+model PanelUsuario {
+  id           String        @id @default(cuid())
+  usuario      String        @unique // siempre en minúsculas
+  nombre       String
+  clave        String // scrypt: sal y resumen, nunca la contraseña
+  rol          String        @default("miembro") // admin, miembro (equipo), alumno (cursos y simuladores)
+  activo       Boolean       @default(true)
+  cambiarClave Boolean       @default(false)
+  simuladores  String[]      @default([]) // los que puede abrir un alumno
+  pendiente    Boolean       @default(false) // se registró y falta habilitarlo
+  contacto     String        @default("")
+  creado       DateTime      @default(now())
+  sesiones     PanelSesion[]
+  aCargo       PanelIdea[]   @relation("responsable")
+  creadas      PanelIdea[]   @relation("autor")
+}
+
+model PanelSesion {
+  id        String       @id // resumen del código que guarda la cookie
+  usuarioId String
+  usuario   PanelUsuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  vence     DateTime
+
+  @@index([usuarioId])
+}
+
+model PanelIdea {
+  id            String        @id @default(cuid())
+  titulo        String
+  formato       String        @default("reel") // reel, carrusel, historia, foto
+  estado        String        @default("idea") // idea, preparando, lista, publicada
+  fecha         DateTime?     @db.Date
+  texto         String        @default("")
+  falta         String        @default("")
+  enlace        String        @default("")
+  responsableId String?
+  responsable   PanelUsuario? @relation("responsable", fields: [responsableId], references: [id], onDelete: SetNull)
+  autorId       String?
+  autor         PanelUsuario? @relation("autor", fields: [autorId], references: [id], onDelete: SetNull)
+  creada        DateTime      @default(now())
+  cambiada      DateTime      @updatedAt
+
+  @@index([responsableId])
+  @@index([autorId])
+}
+
+model PanelCurso {
+  id         String      @id @default(cuid())
+  slug       String      @unique
+  titulo     String
+  resumen    String      @default("")
+  robot      String      @default("")
+  materiales String      @default("") // uno por renglón
+  simulador  String      @default("") // slug de lib/simuladores.ts, o vacío
+  acceso     String      @default("cuentas") // cuentas, publico
+  publicado  Boolean     @default(false)
+  portada    String      @default("") // id de PanelFoto
+  pasos      Json        @default("[]") // lista de Paso (lib/cursos-datos.ts)
+  creado     DateTime    @default(now())
+  cambiado   DateTime    @updatedAt
+  fotos      PanelFoto[]
+}
+
+model PanelFoto {
+  id      String     @id @default(cuid())
+  cursoId String
+  curso   PanelCurso @relation(fields: [cursoId], references: [id], onDelete: Cascade)
+  tipo    String
+  datos   Bytes
+  creada  DateTime   @default(now())
+
+  @@index([cursoId])
+}
