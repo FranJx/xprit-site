@@ -5,6 +5,13 @@ const cne = (process.env.CNE_URL || '').replace(/\/+$/, '')
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // La tienda nueva reemplaza a las páginas de placas anteriores.
+  async redirects() {
+    return [
+      { source: '/boards', destination: '/tienda', permanent: false },
+      { source: '/boards/:slug', destination: '/tienda', permanent: false },
+    ]
+  },
   async rewrites() {
     if (!cne) return []
     return [

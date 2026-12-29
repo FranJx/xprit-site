@@ -79,3 +79,48 @@ model GameResult {
   
   createdAt DateTime @default(now())
 }
+
+// ---------- Panel privado (/panel). Las tablas se crean con prisma/panel.sql ----------
+
+model PanelUsuario {
+  id           String        @id @default(cuid())
+  usuario      String        @unique // siempre en minúsculas
+  nombre       String
+  clave        String // scrypt: sal y resumen, nunca la contraseña
+  rol          String        @default("miembro") // admin, miembro
+  activo       Boolean       @default(true)
+  cambiarClave Boolean       @default(false)
+  creado       DateTime      @default(now())
+  sesiones     PanelSesion[]
+  aCargo       PanelIdea[]   @relation("responsable")
+  creadas      PanelIdea[]   @relation("autor")
+}
+
+model PanelSesion {
+  id        String       @id // resumen del código que guarda la cookie
+  usuarioId String
+  usuario   PanelUsuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  vence     DateTime
+
+  @@index([usuarioId])
+}
+
+model PanelIdea {
+  id            String        @id @default(cuid())
+  titulo        String
+  formato       String        @default("reel") // reel, carrusel, historia, foto
+  estado        String        @default("idea") // idea, preparando, lista, publicada
+  fecha         DateTime?     @db.Date
+  texto         String        @default("")
+  falta         String        @default("")
+  enlace        String        @default("")
+  responsableId String?
+  responsable   PanelUsuario? @relation("responsable", fields: [responsableId], references: [id], onDelete: SetNull)
+  autorId       String?
+  autor         PanelUsuario? @relation("autor", fields: [autorId], references: [id], onDelete: SetNull)
+  creada        DateTime      @default(now())
+  cambiada      DateTime      @updatedAt
+
+  @@index([responsableId])
+  @@index([autorId])
+}

@@ -1,0 +1,26 @@
+{
+  "slug": "speedy-green",
+  "name": "Speedy Green",
+  "category": "Seguidor de Línea",
+  "description": "Seguidor de línea de carreras, del mismo modelo que Speedy Bee y María XT.",
+  "mainImage": "",
+  "specs": [
+    {
+      "label": "Categoría",
+      "value": "Seguidor de Línea"
+    },
+    {
+      "label": "Microcontrolador",
+      "value": "Arduino Nano"
+    },
+    {
+      "label": "Tracción",
+      "value": "2 motores con ruedas traseras"
+    },
+    {
+      "label": "Batería",
+      "value": "LiPo"
+    }
+  ],
+  "notaFoto": "La foto muestra un robot de este modelo. Speedy Bee, Speedy Green y María XT lo comparten."
+}

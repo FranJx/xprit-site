@@ -1,0 +1,1134 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Laberinto y micromouse | XpriT</title>
+<meta name="description" content="Simulador web de robots de laberinto y micromouse con física de tracción diferencial, choques con paredes y sensores simulados de forma realista: IR reflectivo, ToF VL53L0X y VL6180X, ultrasonido HC-SR04, Sharp GP2Y0A41 y GP2Y0A21, encoders e IMU seleccionables. Modelos de robot editables (micromouse clásico, con succión, half-size, robot escolar), laberintos 16x16, 8x8, half-size 32x32 y escolar, editor de paredes, programación en JavaScript estilo Arduino con plantillas de seguidor de pared y floodfill, y cronometraje según reglas de micromouse.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#0e0e0e,#f1f1f1);--mute:light-dark(#666,#9a9a9a);--rule:light-dark(#dcdcdc,#2b2b2b);--soft:light-dark(#f3f3f3,#181818);--field:light-dark(#e4e4e4,#1d1d1d);--red:#e4002b}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Archivo,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:10px 16px;border-top:6px solid var(--ink);border-bottom:1px solid var(--rule)}
+h1{font-size:clamp(20px,2.6vw,30px);line-height:1.05;margin:0 auto 0 0;font-stretch:112%;font-weight:800;letter-spacing:-.01em}
+h1 b{color:var(--red)}
+button,select{font:inherit;font-size:15px;min-height:40px;padding:0 14px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:0;cursor:pointer}
+button:hover{background:var(--soft)}
+button.on,button.pri{background:var(--ink);color:var(--bg)}
+button.red{background:var(--red);border-color:var(--red);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 410px;min-height:0}
+.stage{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--rule)}
+.view{position:relative;flex:1;min-height:340px;background:var(--field)}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#cv.edit{cursor:crosshair}
+#msg{position:absolute;left:12px;top:12px;max-width:calc(100% - 24px);background:var(--ink);color:var(--bg);padding:8px 12px;font-weight:600;display:none}
+#msg.err{background:var(--red);color:#fff}
+#hud{position:absolute;right:12px;bottom:12px;font-size:13px;color:var(--mute);background:color-mix(in srgb,var(--bg) 80%,transparent);padding:4px 8px}
+.tele{display:grid;grid-template-columns:250px minmax(0,1fr) 250px;border-top:1px solid var(--rule);height:200px}
+.tele>div{padding:10px 12px;border-right:1px solid var(--rule);display:flex;flex-direction:column;min-height:0}
+.tele>div:last-child{border-right:0}
+.tele h3{margin:0 0 6px;font-size:13px;font-weight:600;color:var(--mute)}
+#sbars{flex:1;overflow:auto;font-size:13px;font-variant-numeric:tabular-nums}
+#sbars .sb{display:grid;grid-template-columns:34px minmax(0,1fr) 62px;gap:6px;align-items:center;height:20px}
+#sbars .sb i{display:block;height:10px;background:var(--red)}
+#sbars .sb span:last-child{text-align:right}
+#chart{flex:1;width:100%;min-height:0}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;align-content:start}
+.stats div{display:flex;flex-direction:column}
+.stats span{font-size:12px;color:var(--mute)}
+.stats b{font-size:21px;line-height:1.1;font-stretch:112%;font-weight:800;font-variant-numeric:tabular-nums}
+aside{display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;border-bottom:1.5px solid var(--ink)}
+.tabs button{flex:1;border:0;padding:0 6px;min-height:44px;font-weight:600}
+.tabs button.on{background:var(--ink);color:var(--bg)}
+.pane{flex:1;overflow:auto;padding:14px 16px 24px;display:none}
+.pane.on{display:block}
+.prm{display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:2px 10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--rule)}
+.prm label{font-weight:600;font-size:14px}
+.prm .num{display:flex;align-items:center;gap:4px;justify-content:flex-end}
+.prm .num input{width:72px;font:inherit;font-size:16px;padding:4px 6px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
+.prm em{font-style:normal;font-size:12px;color:var(--mute);width:34px}
+.prm input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--red);height:26px;margin:0}
+.info{background:var(--soft);padding:10px 12px;margin:14px 0;font-size:14px}
+.info b{font-variant-numeric:tabular-nums}
+.warn{color:var(--red);font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.row button{min-height:44px}
+.note{font-size:13px;color:var(--mute);margin:6px 0 12px}
+h2{font-size:18px;font-stretch:112%;font-weight:800;margin:18px 0 6px}
+h2:first-child{margin-top:0}
+#code{width:100%;height:380px;font:13px/1.5 ui-monospace,Consolas,"Cascadia Mono",monospace;padding:10px;border:1.5px solid var(--ink);background:var(--soft);color:var(--ink);resize:vertical;tab-size:2;white-space:pre;overflow:auto}
+#out{font:12px/1.45 ui-monospace,Consolas,monospace;background:var(--soft);padding:8px 10px;height:130px;overflow:auto;white-space:pre-wrap;margin-top:8px}
+#out .e{color:var(--red)}
+details{margin-top:16px}summary{cursor:pointer;font-weight:600;min-height:32px}
+label.chk{display:flex;gap:8px;align-items:center;min-height:44px;font-weight:600}
+label.chk input{width:20px;height:20px;accent-color:var(--red)}
+table.t{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+table.t th,table.t td{text-align:left;padding:5px 4px;border-bottom:1px solid var(--rule)}
+table.t th{font-size:12px;color:var(--mute);font-weight:600}
+td.ok{color:#0a8f4a;font-weight:700}
+#stab input,#stab select{font:inherit;font-size:14px;padding:3px 4px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);min-height:32px;width:100%}
+#stab td{padding:3px 2px}
+#stab .x{min-height:32px;padding:0 8px}
+.models{display:grid;grid-template-columns:1fr;gap:6px}
+.models button{text-align:left;padding:8px 12px;min-height:52px;line-height:1.25}
+.models button small{display:block;font-size:12px;color:var(--mute);font-weight:400}
+.models button.on small{color:inherit;opacity:.8}
+@media(max-width:960px){html,body{height:auto}main{flex:none;grid-template-columns:minmax(0,1fr)}.stage{border-right:0}.view{min-height:58vh}aside{border-top:1.5px solid var(--ink)}.pane{overflow:visible}.tele{grid-template-columns:minmax(0,1fr) minmax(0,1fr);height:auto}.tele>div{height:180px}.tele>div:last-child{grid-column:1/-1;height:auto;border-top:1px solid var(--rule)}.stats{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:520px){.tele{grid-template-columns:minmax(0,1fr)}.tele>div{border-right:0;border-bottom:1px solid var(--rule)}.stats{grid-template-columns:1fr 1fr}header{padding:8px 12px}}
+</style>
+<link rel="stylesheet" href="/simuladores/xprit.css">
+</head>
+<body>
+<header>
+  <h1>Laboratorio de robótica <b>·</b> laberinto</h1>
+  <button id="run" class="red">Iniciar</button>
+  <button id="reset">Reiniciar</button>
+  <button id="next" title="Vuelve el robot a la largada sin borrar su memoria">Volver a la largada</button>
+  <select id="speed" aria-label="Velocidad de simulación"><option value=".25">×0.25</option><option value="1" selected>×1 tiempo real</option><option value="4">×4</option><option value="16">×16</option></select>
+  <button id="follow">Seguir robot</button>
+  <button id="fit">Encuadrar</button>
+</header>
+<main>
+  <section class="stage">
+    <div class="view"><canvas id="cv" aria-label="Vista del laberinto"></canvas><div id="msg"></div><div id="hud">Arrastrá para mover · rueda para zoom</div></div>
+    <div class="tele">
+      <div><h3>Sensores</h3><div id="sbars"></div></div>
+      <div><h3>Ruedas y error de centrado (plot) · últimos 6 s</h3><canvas id="chart"></canvas></div>
+      <div class="stats">
+        <div><span>Velocidad</span><b id="sv">0.00</b></div>
+        <div><span>Corrida actual</span><b id="sl">—</b></div>
+        <div><span>Mejor tiempo</span><b id="sb">—</b></div>
+        <div><span>Llegadas</span><b id="sn">0</b></div>
+        <div><span>Reloj (10 min)</span><b id="sc">10:00</b></div>
+        <div><span>Choques</span><b id="sk">0</b></div>
+      </div>
+    </div>
+  </section>
+  <aside>
+    <nav class="tabs">
+      <button data-t="robot" class="on">Robot</button>
+      <button data-t="sens">Sensores</button>
+      <button data-t="ctl">Control</button>
+      <button data-t="code">Código</button>
+      <button data-t="maze">Laberinto</button>
+    </nav>
+    <div class="pane on" id="p-robot">
+      <h2>Modelo</h2>
+      <p class="note">Elegí un modelo armado y después cambiá lo que quieras.</p>
+      <div class="models" id="models"></div>
+      <h2>Chasis, ruedas y motores</h2>
+      <div id="g-robot"></div>
+      <div class="info" id="derived"></div>
+    </div>
+    <div class="pane" id="p-sens">
+      <h2>Odometría</h2>
+      <label class="chk"><input type="checkbox" id="hasEnc"> Encoders en las ruedas</label>
+      <div id="g-enc"></div>
+      <label class="chk"><input type="checkbox" id="hasImu"> IMU (giróscopo Z)</label>
+      <div id="g-imu"></div>
+      <h2>Sensores de distancia</h2>
+      <p class="note">Posición desde el centro del eje de ruedas: x hacia adelante, y hacia la izquierda (mm). Ángulo: 0° = adelante, + = hacia la izquierda.</p>
+      <table class="t" id="stab"></table>
+      <div class="row"><button id="sadd">Agregar sensor</button></div>
+      <div class="info" id="sinfo"></div>
+      <details><summary>Cómo se simula cada sensor</summary><div class="note" style="line-height:1.6" id="stypes"></div></details>
+    </div>
+    <div class="pane" id="p-ctl">
+      <h2>Algoritmo</h2>
+      <div class="row"><select id="algo" aria-label="Algoritmo" style="flex:1"><option value="flood">Floodfill (micromouse)</option><option value="izq">Seguidor de pared · mano izquierda</option><option value="der">Seguidor de pared · mano derecha</option><option value="propio" disabled>Programa propio</option></select></div>
+      <div class="info" id="algoinfo"></div>
+      <h2>Control</h2>
+      <p class="note">El programa lee estos valores en cada loop: podés moverlos con el robot andando. Cada modelo trae los suyos; “Restaurar del modelo” los vuelve a poner.</p>
+      <div class="row"><button id="ctlreset">Restaurar del modelo</button></div>
+      <h2>Velocidades (floodfill)</h2><div id="g-vel"></div>
+      <h2>PID de centrado y rumbo</h2>
+      <p class="note">u = KP·e + KI·∫e + KD·de/dt, donde e es cuánto está corrido del centro del pasillo (mm). Rueda izq = base − u, der = base + u.</p>
+      <div id="g-pid"></div>
+      <h2>Umbrales de pared</h2>
+      <p class="note">Distancias medidas desde el centro del robot, en % del tamaño de la celda. Con celda de 180 mm, la pared queda a ~47 % si el robot va centrado.</p>
+      <div id="g-umb"></div>
+      <h2>Seguidor de pared y robots sin encoders</h2>
+      <div id="g-sin"></div>
+      <h2>Estrategia</h2>
+      <label class="chk"><input type="checkbox" id="volver"> Al llegar a la meta, volver a la largada explorando</label>
+      <label class="chk"><input type="checkbox" id="suave"> Corrida rápida con curvas suaves (sin frenar en cada giro)</label>
+      <h2>Práctica</h2>
+      <p class="note">Para probar PID y velocidades muchas veces sin volver a explorar: el mapa se guarda solo al terminar la exploración (queda guardado aunque reinicies o cambies el código).</p>
+      <label class="chk"><input type="checkbox" id="practica"> Arrancar con el mapa guardado e intentos sin límite de tiempo</label>
+      <label class="chk"><input type="checkbox" id="auto"> Repetir solo: al llegar a la meta vuelve a la largada y corre otra vez</label>
+      <div class="info" id="mapinfo"></div>
+      <div class="row"><button id="mapdel">Borrar mapa guardado</button></div>
+      <div class="info" id="curvainfo"></div>
+    </div>
+    <div class="pane" id="p-code">
+      <h2>Programa del robot</h2>
+      <div class="row"><select id="tpl" aria-label="Plantilla"><option value="pared">Seguidor de pared</option><option value="flood">Micromouse floodfill</option><option value="vacio">Vacío</option></select><button id="tplload">Usar plantilla</button></div>
+      <textarea id="code" spellcheck="false" aria-label="Código"></textarea>
+      <div class="row"><button id="compile" class="red">Cargar y reiniciar</button><button id="clr">Limpiar consola</button></div>
+      <div id="out"></div>
+      <details><summary>Referencia de la API</summary>
+        <div class="note" style="line-height:1.6">
+        <b>setup()</b> una vez · <b>start(n)</b> al empezar cada intento (las variables de afuera se conservan) · <b>loop()</b> cada período.<br>
+        <b>setMotors(izq, der)</b> PWM −255 … 255.<br>
+        <b>read('FL')</b> valor crudo del sensor: ADC 0–1023 (IR y Sharp) o mm (ToF y ultrasonido). Fuera de rango: VL53L0X 8190, VL6180X 255, HC-SR04 0.<br>
+        <b>dist('FL')</b> distancia estimada en mm con la curva típica del sensor (9999 = no ve nada) · <b>has('FL')</b> si existe · <b>sensorInfo('FL')</b> → {type, x, y, ang, period}.<br>
+        <b>encoders()</b> → {left, right} pulsos · <b>TICKS_PER_REV</b>, <b>MM_PER_TICK</b> · <b>gyro()</b> °/s (+ = izquierda). Si el robot no los tiene, dan error.<br>
+        <b>HAS_ENC, HAS_IMU, VMAX</b> (m/s sin carga), <b>TRACK</b> (mm entre ruedas), <b>WHEEL_D</b>, <b>DEADZONE</b> (PWM mínimo que mueve el motor).<br>
+        <b>CELL, WALL, MAZE_N, GOAL</b> (lista de [x, y]) · largada en la celda [0, 0] mirando al norte.<br>
+        <b>markWall(x, y, lado, hay)</b> lado 0 N, 1 E, 2 S, 3 O: dibuja el mapa que conoce el robot · <b>cellText(x, y, texto)</b> · <b>clearMap()</b>.<br>
+        <b>millis(), micros(), dt</b> · <b>print(...)</b> · <b>plot(v)</b> · <b>constrain, map, abs, min, max, sqrt, sign, PI</b>.
+        </div>
+      </details>
+    </div>
+    <div class="pane" id="p-maze">
+      <h2>Laberinto</h2>
+      <div class="row" id="mazes"></div>
+      <div id="g-maze"></div>
+      <div class="row"><button id="newmaze">Otro laberinto</button><button id="editbtn">Editar paredes</button></div>
+      <p class="note" id="editnote">Con “Editar paredes” activo, tocá entre dos celdas para poner o sacar una pared.</p>
+      <label class="chk"><input type="checkbox" id="showmap" checked> Ver el mapa que arma el robot</label>
+      <label class="chk"><input type="checkbox" id="showrays" checked> Ver los rayos de los sensores</label>
+      <div class="info" id="minfo"></div>
+      <h2>Corridas</h2>
+      <div id="runs" class="note">Todavía no llegó a la meta.</div>
+      <details><summary>Reglas de micromouse (resumen)</summary>
+        <div class="note" style="line-height:1.6">
+        <b>Laberinto clásico:</b> 16 × 16 celdas de 180 mm, paredes de 50 mm de alto y 12 mm de espesor, piso negro, paredes blancas con el borde superior rojo. La largada es una esquina con pared a un costado; la meta, las 4 celdas del centro.<br>
+        <b>Half-size:</b> celdas de 90 mm, hasta 32 × 32.<br>
+        <b>Competencia:</b> 10 minutos en total y hasta 5 intentos. El tiempo de cada corrida va desde que el robot sale de la celda de largada hasta que entra a la meta; cuenta el mejor. El robot es autónomo: explora para armar el mapa y después corre por el camino más corto. Si lo tocás para volverlo a la largada, conserva la memoria.<br>
+        Los laberintos de este laboratorio son generados (no son laberintos de torneos reales) y respetan esas medidas.
+        </div>
+      </details>
+    </div>
+  </aside>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+
+/* ---------- parámetros ---------- */
+const DEFS=[
+ ['robot','bl','Largo del cuerpo',30,300,1,'mm',95],
+ ['robot','bw','Ancho del cuerpo',30,300,1,'mm',74],
+ ['robot','off','Centro del cuerpo respecto del eje (+ adelante)',-100,100,1,'mm',8],
+ ['robot','W','Distancia entre ruedas (trocha)',20,280,1,'mm',64],
+ ['robot','D','Diámetro de rueda',8,90,.5,'mm',24],
+ ['robot','rpm','RPM en la rueda (sin carga)',50,8000,10,'rpm',2200],
+ ['robot','torque','Torque de parada por motor (en la rueda)',.05,5,.01,'kg·cm',.45],
+ ['robot','dz','Zona muerta del motor',0,80,1,'PWM',8],
+ ['robot','mdiff','Diferencia entre motores (+ = el izquierdo más fuerte)',-15,15,.5,'%',3],
+ ['robot','mass','Masa total',10,1500,1,'g',100],
+ ['robot','mu','Agarre de las ruedas (μ)',.3,2,.05,'',1],
+ ['robot','wfrac','Peso sobre las ruedas motrices',50,100,1,'%',85],
+ ['robot','fan','Succión (fuerza contra el piso)',0,6,.05,'N',0],
+ ['robot','period','Período del loop',.5,50,.5,'ms',1],
+ ['enc','cpr','Pulsos por vuelta de rueda',12,8192,1,'',1440],
+ ['imu','gnoise','Ruido del giróscopo',0,2,.01,'°/s',.15],
+ ['imu','gbias','Deriva máxima (sesgo)',0,3,.05,'°/s',.3],
+ ['vel','vbus','Velocidad de exploración',.05,4,.05,'m/s',.45],
+ ['vel','abus','Aceleración de exploración',.5,30,.5,'m/s²',2.5],
+ ['vel','vrap','Velocidad de la corrida rápida',.1,6,.05,'m/s',1.6],
+ ['vel','arap','Aceleración de la corrida rápida',.5,40,.5,'m/s²',5],
+ ['vel','vcur','Velocidad en curva suave (corrida rápida)',.1,3,.02,'m/s',.5],
+ ['vel','wgiro','Velocidad de giro en el lugar',60,3000,10,'°/s',600],
+ ['vel','agiro','Aceleración de giro',300,60000,100,'°/s²',5000],
+ ['pid','kp','KP centrado (P)',0,6,.05,'PWM/mm',1],
+ ['pid','ki','KI centrado (I)',0,40,.5,'/mm·s',0],
+ ['pid','kd','KD centrado (D)',0,20,.1,'/(m/s)',2],
+ ['pid','kh','KP rumbo (sin paredes)',0,30,.5,'PWM/°',6],
+ ['pid','kv','KV lazo de velocidad',0,600,5,'/(m/s)',120],
+ ['umb','ucen','Centrarse con paredes más cerca que',30,95,1,'% celda',60],
+ ['umb','ulat','Hay pared al costado si está a menos de',30,120,1,'% celda',62],
+ ['umb','ufre','Hay pared adelante si está a menos de',40,150,1,'% celda',85],
+ ['umb','ufreno','Seguidor: frenar y girar con pared a',20,120,1,'% celda',55],
+ ['sin','pwa','Seguidor: PWM de avance',20,255,1,'PWM',140],
+ ['sin','pwg','Seguidor: PWM de giro',20,255,1,'PWM',110],
+ ['sin','ajg','Ajuste del giro por tiempo',30,300,1,'%',135],
+ ['maze','loops','Caminos alternativos (paredes que se quitan)',0,40,1,'%',8],
+ ['maze','seed','Semilla del laberinto',1,9999,1,'',7],
+];
+const DEFAULT={...Object.fromEntries(DEFS.map(d=>[d[1],d[7]])),mano:'izq',volver:true,suave:true,practica:false,auto:false};
+
+/* ---------- sensores ---------- */
+const STYPES={
+ ir:{name:'IR reflectivo (emisor + fototransistor)',per:0,fov:12,rays:3,unit:'ADC',desc:'Mide la luz infrarroja que vuelve: cae con el cuadrado de la distancia y con el ángulo contra la pared. Rápido (se lee en cada loop), útil de 10 a 200 mm. Hay que calibrarlo: dist() usa una curva típica.'},
+ tof:{name:'ToF VL53L0X',per:33,fov:25,rays:5,unit:'mm',min:30,max:1200,desc:'Láser por tiempo de vuelo. Cono de 25°: devuelve lo más cercano dentro del cono. Rango 30–1200 mm, error ≈ 1,5 % + 2 mm, una medición cada 33 ms. Fuera de rango devuelve 8190.'},
+ tof6180:{name:'ToF VL6180X (corto)',per:15,fov:20,rays:5,unit:'mm',min:5,max:200,desc:'Tiempo de vuelo de corto alcance: 5–200 mm con ±1 mm, cada 15 ms. Fuera de rango devuelve 255.'},
+ us:{name:'Ultrasonido HC-SR04',per:60,fov:30,rays:9,unit:'mm',min:20,max:4000,desc:'Cono de ≈30°. Si la pared está muy inclinada (más de ≈35°) el eco rebota y no vuelve: devuelve 0, como pulseIn() con timeout. Rango 20–4000 mm, una medición cada 60 ms (más rápido se mezclan los ecos).'},
+ sharp41:{name:'Sharp GP2Y0A41SK0F (4–30 cm)',per:16.5,fov:4,rays:3,unit:'ADC',desc:'Salida analógica no lineal (ADC 0–1023 a 5 V). Haz angosto, una medición cada 16,5 ms. Por debajo de 4 cm la tensión BAJA y parece que está más lejos: hay que montarlo retirado.'},
+ sharp21:{name:'Sharp GP2Y0A21YK0F (10–80 cm)',per:38,fov:5,rays:3,unit:'ADC',desc:'Igual que el anterior pero de 10 a 80 cm, cada 38 ms. Muy cerca de la pared (menos de 8 cm) da lecturas falsas.'},
+};
+const IR_K=1.2e6,IR_D0=10,IR_AMB=15;
+
+/* ---------- modelos de robot ---------- */
+const MODELS={
+ clasico:{name:'Micromouse clásico',sub:'2 ruedas · 4 IR · encoders + IMU',maze:'mm16',tpl:'flood',
+  P:{bl:95,bw:74,off:8,W:64,D:24,rpm:2200,torque:.45,dz:8,mass:100,mu:1,wfrac:85,fan:0,period:1,cpr:1440,gnoise:.15,gbias:.3},enc:true,imu:true,
+  S:[{n:'FL',t:'ir',x:44,y:16,a:4},{n:'FR',t:'ir',x:44,y:-16,a:-4},{n:'L',t:'ir',x:32,y:26,a:75},{n:'R',t:'ir',x:32,y:-26,a:-75}]},
+ succion:{name:'Micromouse con succión',sub:'4 ruedas · turbina · 4 ToF VL6180X · encoders + IMU',maze:'mm16',tpl:'flood',
+  P:{bl:88,bw:70,off:0,W:58,D:22,rpm:4500,torque:.6,dz:10,mass:120,mu:1,wfrac:100,fan:2,period:1,cpr:2048,gnoise:.1,gbias:.2},C:{vcur:.9,vrap:2.5,arap:8},enc:true,imu:true,
+  S:[{n:'FL',t:'tof6180',x:40,y:14,a:0},{n:'FR',t:'tof6180',x:40,y:-14,a:0},{n:'L',t:'tof6180',x:28,y:26,a:75},{n:'R',t:'tof6180',x:28,y:-26,a:-75}]},
+ half:{name:'Half-size',sub:'celdas de 90 mm · 4 IR · encoders + IMU',maze:'half',tpl:'flood',
+  P:{bl:48,bw:38,off:4,W:34,D:13,rpm:3000,torque:.12,dz:8,mass:28,mu:1,wfrac:85,fan:0,period:1,cpr:1024,gnoise:.15,gbias:.3},C:{vcur:.32},enc:true,imu:true,
+  S:[{n:'FL',t:'ir',x:22,y:8,a:4},{n:'FR',t:'ir',x:22,y:-8,a:-4},{n:'L',t:'ir',x:16,y:13,a:75},{n:'R',t:'ir',x:16,y:-13,a:-75}]},
+ tof:{name:'Robot ToF VL53L0X',sub:'3 ToF · encoders · sin IMU',maze:'mm8',tpl:'flood',
+  P:{bl:100,bw:84,off:5,W:76,D:34,rpm:600,torque:.6,dz:14,mass:200,mu:.9,wfrac:85,fan:0,period:2,cpr:700,gnoise:.15,gbias:.3},C:{vcur:.45},enc:true,imu:false,
+  S:[{n:'F',t:'tof',x:50,y:0,a:0},{n:'L',t:'tof',x:25,y:36,a:90},{n:'R',t:'tof',x:25,y:-36,a:-90}]},
+ sharp:{name:'Robot Sharp',sub:'3 Sharp GP2Y0A41 · encoders + IMU',maze:'mm8',tpl:'flood',
+  P:{bl:104,bw:88,off:0,W:80,D:40,rpm:500,torque:1,dz:16,mass:260,mu:.9,wfrac:85,fan:0,period:2,cpr:560,gnoise:.2,gbias:.4},C:{vcur:.45},enc:true,imu:true,
+  S:[{n:'F',t:'sharp41',x:30,y:0,a:0},{n:'L',t:'sharp41',x:12,y:30,a:90},{n:'R',t:'sharp41',x:12,y:-30,a:-90}]},
+ escolar:{name:'Robot escolar HC-SR04',sub:'auto de Arduino · 3 ultrasonidos · sin encoders ni IMU',maze:'escuela',tpl:'pared',
+  P:{bl:180,bw:140,off:20,W:130,D:65,rpm:200,torque:.8,dz:40,mass:420,mu:.8,wfrac:80,fan:0,period:20,cpr:40,gnoise:.3,gbias:.5},enc:false,imu:false,C:{kp:.9,kd:15,ucen:70,ulat:80},
+  S:[{n:'F',t:'us',x:105,y:0,a:0},{n:'L',t:'us',x:60,y:60,a:90},{n:'R',t:'us',x:60,y:-60,a:-90}]},
+};
+
+/* ---------- laberintos ---------- */
+const MAZES={
+ mm16:{name:'Micromouse 16×16',N:16,c:180,t:12,goal:'centro',loops:8},
+ mm8:{name:'Práctica 8×8',N:8,c:180,t:12,goal:'centro',loops:8},
+ half:{name:'Half-size 32×32',N:32,c:90,t:6,goal:'centro',loops:8},
+ escuela:{name:'Escolar 6×6 (30 cm)',N:6,c:300,t:15,goal:'esquina',loops:0},
+};
+
+/* ---------- plantillas de código ---------- */
+const TPL={
+vacio:`// Programa vacío: probá los sensores y los motores.
+function setup() {}
+function loop() {
+  setMotors(0, 0);
+}
+`,
+pared:`// SEGUIDOR DE PARED (regla de la mano izquierda o derecha)
+// Funciona con cualquier robot. Usa los sensores 'F' (o 'FL' y 'FR'), 'L' y 'R'.
+// Si el robot tiene IMU gira con el giróscopo; si no, gira por tiempo (ajustá AJUSTE_GIRO).
+// Si tiene encoders mide distancias con ellos; si no, por tiempo.
+// En un laberinto sin caminos alternativos siempre llega; con islas puede dar vueltas para siempre.
+//
+// Los valores en MAYÚSCULAS (MANO, PWM_AVANCE, PWM_GIRO, KP_PARED, KI_PARED, KD_PARED, AJUSTE_GIRO,
+// UMBRAL_CENTRADO, UMBRAL_LATERAL, UMBRAL_FRENO) se ajustan en la pestaña Control, incluso con el robot andando.
+// Si preferís fijarlos en el código, declaralos acá: const KP_PARED = 1.2;
+
+let estado, t0, ang, avance, lastE, integ, girarA, enc0;
+let fMuestra = 0, tMuestra = 0, quieto = 0;   // detección de atasco
+
+function setup() { print('Seguidor de pared, mano ' + MANO + (HAS_IMU ? ' · gira con IMU' : ' · gira por tiempo')); }
+function start(n) { estado = 'seguir'; ang = 0; lastE = 0; integ = 0; avance = 0; }
+
+// distancia de la pared al costado del robot, medida desde la línea central del robot
+function lateral(s) {
+  if (!has(s)) return 9999;
+  const i = sensorInfo(s), d = dist(s), a = i.ang * PI / 180;
+  if (d >= 9999) return 9999;
+  if (d * Math.cos(a) + i.x > CELL * 0.45) return 9999;   // lo que ve está en la celda siguiente (un poste, otra pared)
+  return d * abs(Math.sin(a)) + abs(i.y);
+}
+function frente() {
+  if (has('F')) return dist('F') + sensorInfo('F').x;
+  return min(dist('FL') + sensorInfo('FL').x, dist('FR') + sensorInfo('FR').x);
+}
+// distancia recorrida desde 'empezar': con encoders o estimada por tiempo
+function recorrido() {
+  if (HAS_ENC) { const e = encoders(); return ((e.left + e.right) / 2 - enc0) * MM_PER_TICK; }
+  return (millis() - t0) / 1000 * velRueda(PWM_AVANCE) * 1000 * 0.9;
+}
+// velocidad aproximada de una rueda (m/s) para un PWM, descontando la zona muerta del motor
+function velRueda(pwm) { return max(0, (pwm - DEADZONE) / (255 - DEADZONE)) * VMAX; }
+function empezar() { t0 = millis(); ang = 0; enc0 = 0; if (HAS_ENC) { const e = encoders(); enc0 = (e.left + e.right) / 2; } }
+// antes de girar frena: un giro que arranca con el robot en movimiento sale torcido
+function giro(grados) { estado = 'frenar'; girarA = grados; empezar(); }
+
+function loop() {
+  const centro = (CELL - WALL) / 2;            // distancia a la pared si va centrado
+  const libreMano = (MANO === 'izq' ? lateral('L') : lateral('R')) > CELL * UMBRAL_LATERAL / 100;
+  const bloqueado = frente() < CELL * UMBRAL_FRENO / 100;
+  if (HAS_IMU) ang += gyro() * dt;
+
+  // ATASCO: si avanzando la distancia al frente no cambia en 1,5 s, está trabado contra algo: retrocede
+  if (estado === 'seguir' || estado === 'entrar' || estado === 'hastaCentro') {
+    if (millis() - tMuestra > 500) {
+      const f = frente();
+      quieto = abs(f - fMuestra) < 8 ? quieto + 1 : 0;
+      fMuestra = f; tMuestra = millis();
+      if (quieto >= 3) { quieto = 0; estado = 'atras'; empezar(); print('Trabado: retrocedo'); }
+    }
+  }
+  if (estado === 'atras') {
+    // retrocede girando un poco hacia el lado más libre
+    const s = lateral('L') > lateral('R') ? 1 : -1;
+    setMotors(-PWM_AVANCE - s * 30, -PWM_AVANCE + s * 30);
+    if (millis() - t0 > 400) { estado = 'seguir'; lastE = 0; integ = 0; }
+    return;
+  }
+
+  if (estado === 'seguir') {
+    if (libreMano) { estado = 'hastaCentro'; empezar(); }
+    else if (bloqueado) giro(MANO === 'izq' ? -90 : 90);
+    else {
+      // centrarse con un PID: contra las dos paredes, o contra la que haya
+      const dl = lateral('L'), dr = lateral('R'), lim = CELL * UMBRAL_CENTRADO / 100;
+      let e = 0;
+      if (dl < lim && dr < lim) e = (dl - dr) / 2;
+      else if (dl < lim) e = dl - centro;
+      else if (dr < lim) e = centro - dr;
+      integ = constrain(integ + e * dt, -50, 50);
+      // P: PWM por mm · I: PWM por mm·s · D: PWM por m/s de deriva lateral
+      const u = constrain(KP_PARED * e + KI_PARED * integ + KD_PARED * (e - lastE) / dt / 1000, -80, 80);
+      lastE = e;
+      plot(e);                                       // gráfico: error de centrado en mm (ver el efecto del PID)
+      setMotors(PWM_AVANCE - u, PWM_AVANCE + u);
+    }
+  }
+  else if (estado === 'hastaCentro') {        // avanza hasta quedar frente a la abertura
+    setMotors(PWM_AVANCE, PWM_AVANCE);
+    if (recorrido() > CELL / 2 - 10) giro(MANO === 'izq' ? 90 : -90);
+  }
+  else if (estado === 'frenar') {
+    setMotors(0, 0);
+    if (millis() - t0 > 150) { estado = 'girar'; empezar(); }
+  }
+  else if (estado === 'girar') {
+    const s = sign(girarA);
+    setMotors(-s * PWM_GIRO, s * PWM_GIRO);
+    let listo;
+    if (HAS_IMU) listo = abs(ang) >= abs(girarA) - 4;
+    else {
+      // tiempo = ángulo · (TRACK/2) / velocidad de la rueda
+      const vr = velRueda(PWM_GIRO);
+      listo = millis() - t0 > abs(girarA) * PI / 180 * (TRACK / 2000) / vr * 1000 * AJUSTE_GIRO;
+    }
+    if (listo) { setMotors(0, 0); estado = 'asentar'; empezar(); }
+  }
+  else if (estado === 'asentar') {            // deja que se frene el giro
+    setMotors(0, 0);
+    if (millis() - t0 > 120) { estado = 'entrar'; empezar(); lastE = 0; integ = 0; }
+  }
+  else if (estado === 'entrar') {             // entra al pasillo nuevo sin mirar aberturas
+    setMotors(PWM_AVANCE, PWM_AVANCE);
+    if (bloqueado) estado = 'seguir';
+    else if (recorrido() > CELL * 0.6) estado = 'seguir';
+  }
+}
+`,
+flood:`// MICROMOUSE FLOODFILL: explora hasta la meta, vuelve a la largada y después corre por el camino más corto.
+// Necesita encoders. El IMU es opcional (sin IMU gira y mantiene el rumbo con los encoders).
+// Sensores: 'FL' y 'FR' (o 'F') adelante, 'L' y 'R' a los costados o en diagonal.
+//
+// Se mueve de celda en celda: en el centro de cada celda lee las paredes, actualiza el mapa,
+// recalcula el floodfill (distancia en celdas a la meta) y va a la celda vecina con menor número.
+
+// Los valores en MAYÚSCULAS se ajustan en la pestaña Control (también con el robot andando):
+//   V_BUSQUEDA, A_BUSQUEDA, V_RAPIDA, A_RAPIDA   velocidades (m/s) y aceleraciones (m/s²)
+//   W_GIRO, ALFA_GIRO                            giro en el lugar (°/s y °/s²)
+//   KP_PARED, KI_PARED, KD_PARED                 PID de centrado entre paredes
+//   KP_RUMBO, KV                                 mantener el rumbo (PWM/°) y lazo de velocidad (PWM por m/s)
+//   UMBRAL_CENTRADO, UMBRAL_LATERAL, UMBRAL_FRENTE  en % de la celda
+//   VOLVER_EXPLORANDO                            al llegar a la meta, vuelve explorando o se queda
+//   USAR_MAPA_GUARDADO                           práctica: arranca con el mapa que se guardó al terminar de explorar
+//   CURVAS_SUAVES, V_CURVA                       corrida rápida con curvas de 90° sin frenar, y su velocidad (m/s)
+// Si preferís fijarlos en el código, declaralos acá: const KP_PARED = 1.2;
+
+// ---- memoria (se conserva entre intentos) ----
+const N = MAZE_N;
+let paredes = new Uint8Array(N * N);   // bits 1 N, 2 E, 4 S, 8 O
+let vistas = new Uint8Array(N * N);    // qué lados ya se midieron
+let distancia = new Int16Array(N * N);
+let explorado = false;
+const DX = [0, 1, 0, -1], DY = [1, 0, -1, 0];
+
+// ---- estado del movimiento ----
+let cx, cy, h, fase, accion, plan, yaw, yawObj, v, encIni, objetivo, lastE, espera, vMax, aMax;
+let integ = 0, gOff = 0, gSum = 0, gN = 0, calibrando = false, yePrev = null, casoPrev = null, wGiro = 0;              // calibración del giróscopo (quieto al largar)
+
+function setup() { print('Floodfill · ' + (HAS_IMU ? 'gira con IMU' : 'gira con encoders') + (HAS_ENC ? '' : ' · ¡SIN ENCODERS NO FUNCIONA!')); }
+
+function start(n) {
+  cx = 0; cy = 0; h = 0; yaw = 0; yawObj = 0; v = 0; lastE = 0; accion = null; espera = 300; gSum = 0; gN = 0; calibrando = HAS_IMU; yePrev = null; encPrev = null;
+  // PRÁCTICA: si hay un mapa guardado de este laberinto, lo carga y va directo a la corrida rápida
+  if (!explorado && USAR_MAPA_GUARDADO) {
+    const m = mapaGuardado();
+    if (m) { for (const [x, y, d, hay] of m) ponerPared(x, y, d, hay); explorado = true; print('Mapa guardado cargado (' + m.length + ' paredes)'); }
+    else print('No hay mapa guardado de este laberinto: primero explora');
+  }
+  fase = explorado ? 'rapida' : 'buscar';
+  print('Intento ' + n + ': ' + (fase === 'buscar' ? 'exploración' : 'corrida rápida'));
+  if (fase === 'rapida') armarCaminoRapido();
+}
+
+// ---------- mapa ----------
+function idx(x, y) { return y * N + x; }
+function dentro(x, y) { return x >= 0 && y >= 0 && x < N && y < N; }
+function ponerPared(x, y, d, hay) {
+  const b = 1 << d, o = (d + 2) % 4, nx = x + DX[d], ny = y + DY[d];
+  vistas[idx(x, y)] |= b; if (hay) paredes[idx(x, y)] |= b;
+  markWall(x, y, d, hay);
+  if (dentro(nx, ny)) { vistas[idx(nx, ny)] |= 1 << o; if (hay) paredes[idx(nx, ny)] |= 1 << o; }
+}
+function abierto(x, y, d, desconocidoAbierto) {
+  const b = 1 << d, nx = x + DX[d], ny = y + DY[d];
+  if (!dentro(nx, ny)) return false;
+  if (paredes[idx(x, y)] & b) return false;
+  return desconocidoAbierto || (vistas[idx(x, y)] & b) !== 0;
+}
+function esMeta(x, y) { return GOAL.some(g => g[0] === x && g[1] === y); }
+function flood(destinos, desconocidoAbierto) {
+  distancia.fill(9999);
+  const cola = [];
+  for (const g of destinos) { distancia[idx(g[0], g[1])] = 0; cola.push(g); }
+  while (cola.length) {
+    const [x, y] = cola.shift(), d0 = distancia[idx(x, y)];
+    for (let d = 0; d < 4; d++) {
+      if (!abierto(x, y, d, desconocidoAbierto)) continue;
+      const nx = x + DX[d], ny = y + DY[d];
+      if (distancia[idx(nx, ny)] > d0 + 1) { distancia[idx(nx, ny)] = d0 + 1; cola.push([nx, ny]); }
+    }
+  }
+}
+function mostrarNumeros() { for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) cellText(x, y, distancia[idx(x, y)] < 9999 ? distancia[idx(x, y)] : ''); }
+
+// ---------- sensores de pared ----------
+function lateral(s) {
+  if (!has(s)) return 9999;
+  const i = sensorInfo(s), d = dist(s), a = i.ang * PI / 180;
+  if (d >= 9999) return 9999;
+  if (d * Math.cos(a) + i.x > CELL * 0.45) return 9999;   // lo que ve está en la celda siguiente (un poste, otra pared)
+  return d * abs(Math.sin(a)) + abs(i.y);
+}
+function frente() {
+  if (has('F')) return dist('F') + sensorInfo('F').x;
+  return (min(dist('FL'), 3000) + min(dist('FR'), 3000)) / 2 + sensorInfo('FL').x;
+}
+function leerParedes() {
+  const lat = CELL * UMBRAL_LATERAL / 100;
+  const izq = lateral('L') < lat, der = lateral('R') < lat, fre = frente() < CELL * UMBRAL_FRENTE / 100;
+  ponerPared(cx, cy, h, fre);
+  ponerPared(cx, cy, (h + 3) % 4, izq);
+  ponerPared(cx, cy, (h + 1) % 4, der);
+}
+
+// ---------- movimiento ----------
+function encMM() { const e = encoders(); return { l: e.left * MM_PER_TICK, r: e.right * MM_PER_TICK }; }
+function avanzar(celdas, pararAlFinal) { avanzarMM(celdas * CELL, pararAlFinal, vMax); }
+// recta de 'mm' milímetros; si no para, llega al final a 'vFin' m/s
+function avanzarMM(mm, parar, vFin) { const e = encMM(); casoPrev = null; accion = { tipo: 'recta', mm: mm, ini: (e.l + e.r) / 2, parar: parar, vFin: vFin }; }
+// CURVA SUAVE de 90°: empieza y termina en el borde entre celdas (media celda antes y después de la esquina).
+// En vez de un arco de círculo (que pide pasar de golpe de no girar a girar rápido), la velocidad de giro
+// sube y baja con forma de seno: rumbo(s) = ang · (1 − cos(π·s/L)) / 2. El largo L se calcula para que
+// la curva termine exactamente en el borde de la celda siguiente.
+const K_CURVA = (() => { let k = 0; for (let i = 0; i < 200; i++) { const u = (i + 0.5) / 200; k += Math.cos(PI / 4 * (1 - Math.cos(PI * u))) / 200; } return k; })();
+function curva(grados) { const e = encMM(); const R = CELL / 2; accion = { tipo: 'curva', ang: grados, R: R, len: R / K_CURVA, ini: (e.l + e.r) / 2, yaw0: yawObj }; }
+function girar(grados) { yawObj += grados; accion = { tipo: 'giro' }; wGiro = 0; }
+
+function velMedida() { return 0; }
+let encPrev = null;
+
+function loop() {
+  if (!HAS_ENC) { setMotors(0, 0); return; }
+  const e = encMM();
+  // rumbo: giróscopo, o diferencia de encoders
+  if (HAS_IMU) {
+    const g = gyro();
+    if (calibrando) { gSum += g; gN++; gOff = gSum / gN; }   // quieto: promedia el sesgo
+    yaw += (g - gOff) * dt;
+  } else {                                     // sin IMU: el giro sale de la diferencia entre ruedas
+    const ye = (e.r - e.l) / TRACK * 180 / PI;
+    if (yePrev !== null) yaw += ye - yePrev;
+    yePrev = ye;
+  }
+  const vMed = encPrev ? ((e.l - encPrev.l) + (e.r - encPrev.r)) / 2 / dt / 1000 : 0;
+  const wMed = encPrev ? ((e.r - encPrev.r) - (e.l - encPrev.l)) / TRACK * 180 / PI / dt : 0;   // °/s medido con encoders
+  encPrev = e;
+
+  if (espera > 0) { espera -= dt * 1000; setMotors(0, 0); return; }
+  if (calibrando) { calibrando = false; yaw = 0; }
+  if (!accion) decidir();
+  if (!accion) { setMotors(0, 0); return; }
+
+  if (accion.tipo === 'curva') {
+    const sc = (e.l + e.r) / 2 - accion.ini;
+    if (sc >= accion.len) { yawObj = accion.yaw0 + accion.ang; accion = null; casoPrev = null; return; }
+    // rumbo de referencia: avanza proporcional a lo recorrido sobre el arco
+    const fc = PI * sc / accion.len;
+    const yawRef = accion.yaw0 + accion.ang * (1 - Math.cos(fc)) / 2;
+    v = V_CURVA;
+    const w = accion.ang * PI / 180 * PI / (2 * accion.len / 1000) * Math.sin(fc) * v;   // rad/s
+    // cada rueda con su velocidad objetivo y su propio lazo de velocidad (encoder)
+    const vlObj = v - w * TRACK / 2000, vrObj = v + w * TRACK / 2000;
+    const wm = wMed * PI / 180 * TRACK / 2000;                        // m/s de diferencia medida
+    const vlMed = vMed - wm, vrMed = vMed + wm;
+    const corr = constrain(0.3 * KP_RUMBO * (yawRef - yaw), -30, 30); // corrige el rumbo que se va acumulando
+    const pl = 255 * vlObj / VMAX + KV * (vlObj - vlMed) - corr, pr = 255 * vrObj / VMAX + KV * (vrObj - vrMed) + corr;
+    setMotors(pl + sign(pl) * DEADZONE, pr + sign(pr) * DEADZONE);
+    return;
+  }
+  if (accion.tipo === 'giro') {
+    const err = yawObj - yaw;
+    if (abs(err) < 1.5 && abs(wMed) < 40) { accion = null; setMotors(0, 0); espera = 20; return; }
+    // perfil: velocidad angular que permite frenar justo en el ángulo pedido
+    let wObj = sign(err) * min(W_GIRO, sqrt(2 * ALFA_GIRO * abs(err)), 40 + abs(err) * 30);
+    // arranque en rampa: si acelera de golpe las ruedas patinan y los encoders mienten
+    wObj = constrain(wObj, wGiro - ALFA_GIRO * dt, wGiro + ALFA_GIRO * dt);
+    wGiro = wObj;
+    const k = 255 / VMAX * TRACK / 2000 * PI / 180;          // PWM por °/s
+    const pwm = k * (wObj + (wObj - wMed)) + sign(wObj) * DEADZONE;   // la zona muerta se compensa aparte
+    setMotors(-pwm, pwm);
+    return;
+  }
+  // recta con perfil trapezoidal
+  const hecho = (e.l + e.r) / 2 - accion.ini, resta = accion.mm - hecho;
+  if (accion.parar) {
+    // termina cuando está en el centro de la celda y quieto (si se pasó, vuelve)
+    if (abs(resta) < 1.5 && abs(vMed) < 0.03) { setMotors(0, 0); accion = null; v = 0; espera = 30; return; }
+  } else if (resta <= 0) { accion = null; return; }
+  const vFin = accion.parar ? 0 : accion.vFin;
+  if (resta > 0) v = min(vMax, v + aMax * dt, sqrt(vFin * vFin + 2 * aMax * resta / 1000));
+  else v = -min(0.1, sqrt(2 * aMax * -resta / 1000));
+  let base = 255 * v / VMAX + KV * (v - vMed) + (abs(v) > 0.005 ? sign(v) * DEADZONE : 0);
+  // centrado: con dos paredes iguala las distancias, con una mantiene la distancia al centro
+  const centro = (CELL - WALL) / 2, dl = lateral('L'), dr = lateral('R');
+  // error de centrado según qué paredes ve; si cambia el caso, la derivada arranca de cero
+  let u, er = null, caso = 'nada';
+  const lim = CELL * UMBRAL_CENTRADO / 100;
+  if (dl < lim && dr < lim) { er = (dl - dr) / 2; caso = 'dos'; }
+  else if (dl < lim) { er = dl - centro; caso = 'izq'; }
+  else if (dr < lim) { er = centro - dr; caso = 'der'; }
+  if (caso !== casoPrev) { lastE = er; integ = 0; }
+  casoPrev = caso;
+  if (er !== null) {
+    // PID de centrado. P: PWM por mm · I: PWM por mm·s · D: PWM por m/s de deriva lateral
+    integ = constrain(integ + er * dt, -50, 50);
+    u = KP_PARED * er + KI_PARED * integ + KD_PARED * (er - lastE) / dt / 1000 + KP_RUMBO * (yawObj - yaw) * 0.3;
+    lastE = er;
+    plot(er);                                        // gráfico: error de centrado en mm (ver el efecto del PID)
+    if (caso === 'dos' && abs(er) < 8) yaw += (yawObj - yaw) * 0.01;   // centrado entre dos paredes va derecho: corrige la deriva del rumbo
+  } else u = KP_RUMBO * (yawObj - yaw);
+  u = constrain(u, -60, 60);
+  setMotors(base - u, base + u);
+}
+
+// ---------- decisiones ----------
+function decidir() {
+  if (fase === 'buscar' || fase === 'volver') {
+    leerParedes();
+    if (fase === 'buscar' && esMeta(cx, cy)) {
+      if (!VOLVER_EXPLORANDO) { fase = 'fin'; explorado = true; guardarMapa(); print('¡Meta! Tocá "Volver a la largada" para la corrida rápida.'); return; }
+      fase = 'volver'; print('¡Meta! Vuelvo a la largada explorando.');
+    }
+    if (fase === 'volver' && cx === 0 && cy === 0) {
+      fase = 'fin'; explorado = true; guardarMapa();
+      girar(((0 - h + 6) % 4 - 2) * -90);   // queda mirando al norte
+      print('Exploración terminada: tocá "Volver a la largada" para la corrida rápida (o esperá la próxima).');
+      return;
+    }
+    flood(fase === 'buscar' ? GOAL : [[0, 0]], true);
+    mostrarNumeros();
+    vMax = min(V_BUSQUEDA, 0.8 * VMAX); aMax = A_BUSQUEDA;
+    // vecino con menor número; a igualdad, seguir derecho
+    let mejor = -1, md = 9999;
+    for (const d of [h, (h + 1) % 4, (h + 3) % 4, (h + 2) % 4]) {
+      if (!abierto(cx, cy, d, true)) continue;
+      const nd = distancia[idx(cx + DX[d], cy + DY[d])];
+      if (nd < md) { md = nd; mejor = d; }
+    }
+    if (mejor < 0) { print('Sin salida conocida'); fase = 'fin'; return; }
+    mover(mejor, 1, true);
+    return;
+  }
+  if (fase === 'rapida' && CURVAS_SUAVES && cola) {
+    vMax = min(V_RAPIDA, 0.8 * VMAX); aMax = A_RAPIDA;   // deja 20 % de PWM para poder corregir la dirección
+    if (cola.length) {
+      const a = cola.shift();
+      if (a.tipo === 'recta') { if (a.mm > 0.5) avanzarMM(a.mm, a.parar, a.vFin); }
+      else if (a.tipo === 'curva') curva(a.grados);
+      else girar(a.grados);
+      return;
+    }
+    cola = null; fase = 'fin'; print('Corrida rápida terminada'); return;
+  }
+  if (fase === 'rapida' && plan && plan.length) {
+    const p = plan.shift();
+    vMax = min(V_RAPIDA, 0.8 * VMAX); aMax = A_RAPIDA;   // deja 20 % de PWM para poder corregir la dirección
+    mover(p.dir, p.n, true);
+    return;
+  }
+  if (fase === 'rapida') { fase = 'fin'; print('Corrida rápida terminada'); }
+}
+// gira hacia 'dir' (si hace falta) y avanza n celdas
+function mover(dir, n, parar) {
+  const rel = (dir - h + 4) % 4;
+  if (rel !== 0) {
+    girar(rel === 1 ? -90 : rel === 3 ? 90 : 180);
+    h = dir;
+    pendiente = { n: n, parar: parar };
+    return;
+  }
+  avanzar(n, parar);
+  cx += DX[dir] * n; cy += DY[dir] * n;
+}
+let pendiente = null;
+const decidirOriginal = decidir;
+decidir = function () {
+  if (pendiente) { const p = pendiente; pendiente = null; avanzar(p.n, p.parar); cx += DX[h] * p.n; cy += DY[h] * p.n; return; }
+  decidirOriginal();
+};
+
+// camino más corto usando solo celdas exploradas, agrupado en rectas
+function armarCaminoRapido() {
+  flood(GOAL, false);
+  mostrarNumeros();
+  plan = [];
+  let x = 0, y = 0, dirAnt = 0;
+  while (!esMeta(x, y)) {
+    let mejor = -1, md = distancia[idx(x, y)];
+    // a igual distancia prefiere seguir derecho: menos giros
+    for (const d of [dirAnt, (dirAnt + 1) % 4, (dirAnt + 3) % 4, (dirAnt + 2) % 4]) {
+      if (!abierto(x, y, d, false)) continue;
+      const nd = distancia[idx(x + DX[d], y + DY[d])];
+      if (nd < md) { md = nd; mejor = d; }
+    }
+    if (mejor < 0) { print('No hay camino explorado hasta la meta'); plan = []; return; }
+    if (plan.length && plan[plan.length - 1].dir === mejor) plan[plan.length - 1].n++;
+    else plan.push({ dir: mejor, n: 1 });
+    x += DX[mejor]; y += DY[mejor]; dirAnt = mejor;
+  }
+  print('Camino: ' + plan.map(p => 'NESO'[p.dir] + p.n).join(' '));
+  if (CURVAS_SUAVES) armarCola();
+}
+
+// CURVAS SUAVES: convierte el camino en rectas y curvas de 90° sin frenar.
+// Cada curva ocupa media celda antes y media después de la esquina, así que las rectas vecinas se acortan.
+// Las rectas frenan hasta V_CURVA justo antes de cada curva.
+let cola = null;
+function armarCola() {
+  cola = [];
+  let hh = 0;                                     // arranca mirando al norte
+  for (let i = 0; i < plan.length; i++) {
+    const p = plan[i];
+    const rel = (p.dir - hh + 4) % 4;
+    if (rel !== 0) {
+      const g = rel === 1 ? -90 : rel === 3 ? 90 : 180;
+      if (i === 0 || rel === 2) cola.push({ tipo: 'giro', grados: g });   // desde quieto: gira en el lugar
+      else cola.push({ tipo: 'curva', grados: g });
+      hh = p.dir;
+    }
+    let mm = p.n * CELL;
+    if (cola.length && cola[cola.length - 1].tipo === 'curva') mm -= CELL / 2;
+    const ultimo = i === plan.length - 1;
+    if (!ultimo) mm -= CELL / 2;
+    cola.push({ tipo: 'recta', mm: mm, parar: ultimo, vFin: ultimo ? 0 : V_CURVA });
+  }
+  print('Con curvas suaves: ' + cola.filter(a => a.tipo === 'curva').length + ' curvas');
+}
+`};
+
+/* ---------- estado global ---------- */
+let P={...DEFAULT},SENS=[],HAS_ENC=true,HAS_IMU=true,modelKey='clasico',mazeKey='mm16',customWalls=null;
+let M={},S={},prog=null,running=false,trail=[],tele=[],logBuf=[],logDirty=true,overlay={walls:new Map(),text:new Map()};
+const DT=.00025;
+
+/* ---------- laberinto ---------- */
+function rng(seed){let s=seed>>>0||1;return()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function goalCells(def){const N=def.N;if(def.goal==='esquina')return[[N-1,N-1]];const a=N/2-1;return[[a,a],[a+1,a],[a,a+1],[a+1,a+1]]}
+// H[y*N+x]: pared horizontal en la frontera y (entre filas y-1 e y) · V[y*(N+1)+x]: vertical en la frontera x
+function genMaze(def,seed,loops){
+ const N=def.N,R=rng(seed*7919+N),H=new Uint8Array(N*(N+1)).fill(1),V=new Uint8Array((N+1)*N).fill(1);
+ const goal=goalCells(def),isG=(x,y)=>goal.some(g=>g[0]===x&&g[1]===y);
+ const open=(x,y,d,val=0)=>{if(d===0)H[(y+1)*N+x]=val;else if(d===2)H[y*N+x]=val;else if(d===1)V[y*(N+1)+x+1]=val;else V[y*(N+1)+x]=val};
+ const wall=(x,y,d)=>d===0?H[(y+1)*N+x]:d===2?H[y*N+x]:d===1?V[y*(N+1)+x+1]:V[y*(N+1)+x];
+ const DX=[0,1,0,-1],DY=[1,0,-1,0],vis=new Uint8Array(N*N),st=[[0,0]];vis[0]=1;
+ while(st.length){const[x,y]=st[st.length-1],opts=[];
+  for(let d=0;d<4;d++){const nx=x+DX[d],ny=y+DY[d];if(nx>=0&&ny>=0&&nx<N&&ny<N&&!vis[ny*N+nx])opts.push(d)}
+  if(!opts.length){st.pop();continue}
+  // preferir seguir derecho a veces da pasillos largos, como en los laberintos reales
+  const d=opts[Math.floor(R()*opts.length)],nx=x+DX[d],ny=y+DY[d];open(x,y,d);vis[ny*N+nx]=1;st.push([nx,ny])}
+ // caminos alternativos
+ const nl=Math.round(N*N*loops/100);
+ for(let k=0;k<nl;k++){const x=Math.floor(R()*N),y=Math.floor(R()*N),d=Math.floor(R()*2);const nx=x+DX[d],ny=y+DY[d];if(nx<N&&ny<N&&!(isG(x,y)&&isG(nx,ny)))open(x,y,d)}
+ // meta: celdas internas abiertas, una sola entrada
+ if(goal.length>1){
+  for(const[x,y]of goal)for(let d=0;d<4;d++){const nx=x+DX[d],ny=y+DY[d];open(x,y,d,isG(nx,ny)?0:1)}
+  const per=[];for(const[x,y]of goal)for(let d=0;d<4;d++){const nx=x+DX[d],ny=y+DY[d];if(!isG(nx,ny))per.push([x,y,d])}
+  const e=per[Math.floor(R()*per.length)];open(e[0],e[1],e[2])}
+ // largada: pared a la derecha (este), abierta hacia el norte
+ open(0,0,1,1);open(0,0,0,0);
+ // conectar todo lo que haya quedado aislado
+ for(let guard=0;guard<N*N;guard++){
+  const reach=new Uint8Array(N*N),q=[[0,0]];reach[0]=1;
+  while(q.length){const[x,y]=q.pop();for(let d=0;d<4;d++){const nx=x+DX[d],ny=y+DY[d];if(nx>=0&&ny>=0&&nx<N&&ny<N&&!reach[ny*N+nx]&&!wall(x,y,d)){reach[ny*N+nx]=1;q.push([nx,ny])}}}
+  let fixed=false;
+  for(let y=0;y<N&&!fixed;y++)for(let x=0;x<N&&!fixed;x++){if(!reach[y*N+x])continue;
+   for(let d=0;d<4;d++){const nx=x+DX[d],ny=y+DY[d];if(nx>=0&&ny>=0&&nx<N&&ny<N&&!reach[ny*N+nx]&&!(goal.length>1&&(isG(x,y)!==isG(nx,ny)))&&!(x===0&&y===0&&d===1)){open(x,y,d);fixed=true;break}}}
+  if(!fixed)break}
+ return{H,V}}
+function buildMaze(){
+ const def=MAZES[mazeKey]||MAZES.mm16,N=def.N,c=def.c,t=def.t;
+ let w=customWalls&&customWalls.key===mazeKey&&customWalls.N===N?{H:Uint8Array.from(customWalls.H),V:Uint8Array.from(customWalls.V)}:genMaze(def,P.seed,P.loops);
+ M={key:mazeKey,N,c,t,H:w.H,V:w.V,goal:goalCells(def),rects:[],byCell:[]};
+ for(let i=0;i<N*N;i++)M.byCell.push([]);
+ const add=(r,cells)=>{M.rects.push(r);for(const[x,y]of cells)if(x>=0&&y>=0&&x<N&&y<N)M.byCell[y*N+x].push(r)};
+ for(let j=0;j<=N;j++)for(let i=0;i<=N;i++)add({x0:i*c-t/2,y0:j*c-t/2,x1:i*c+t/2,y1:j*c+t/2,post:1},[[i,j],[i-1,j],[i,j-1],[i-1,j-1]]);
+ for(let j=0;j<=N;j++)for(let i=0;i<N;i++)if(M.H[j*N+i])add({x0:i*c+t/2,y0:j*c-t/2,x1:(i+1)*c-t/2,y1:j*c+t/2},[[i,j],[i,j-1]]);
+ for(let j=0;j<N;j++)for(let i=0;i<=N;i++)if(M.V[j*(N+1)+i])add({x0:i*c-t/2,y0:j*c+t/2,x1:i*c+t/2,y1:(j+1)*c-t/2},[[i,j],[i-1,j]]);
+ drawMazeCache();
+}
+// rayo contra las paredes: recorre las celdas (DDA) y prueba solo las paredes de cada una
+function ray(ox,oy,dx,dy,maxd){
+ const c=M.c,N=M.N;let cx=Math.floor(ox/c),cy=Math.floor(oy/c);
+ const sx=dx>0?1:-1,sy=dy>0?1:-1;
+ let tx=dx!==0?((cx+(dx>0?1:0))*c-ox)/dx:1e9,ty=dy!==0?((cy+(dy>0?1:0))*c-oy)/dy:1e9;
+ const ddx=dx!==0?c/Math.abs(dx):1e9,ddy=dy!==0?c/Math.abs(dy):1e9;
+ let best=1e9,bn=0;
+ for(let k=0;k<2*N+4;k++){
+  if(cx>=0&&cy>=0&&cx<N&&cy<N){for(const r of M.byCell[cy*N+cx]){
+   let t0=-1e9,t1=1e9,nx=0;
+   if(dx!==0){let a=(r.x0-ox)/dx,b=(r.x1-ox)/dx;if(a>b){const q=a;a=b;b=q}if(a>t0){t0=a;nx=1}t1=Math.min(t1,b)}else if(ox<r.x0||ox>r.x1)continue;
+   if(dy!==0){let a=(r.y0-oy)/dy,b=(r.y1-oy)/dy;if(a>b){const q=a;a=b;b=q}if(a>t0){t0=a;nx=2}t1=Math.min(t1,b)}else if(oy<r.y0||oy>r.y1)continue;
+   if(t0<=t1&&t0>0&&t0<best){best=t0;bn=nx}}}
+  const tn=Math.min(tx,ty);
+  if(best<=tn||tn>maxd)break;
+  if(tx<ty){tx+=ddx;cx+=sx}else{ty+=ddy;cy+=sy}}
+ // coseno del ángulo de incidencia contra la cara que se tocó
+ return{d:best,cos:bn===1?Math.abs(dx):bn===2?Math.abs(dy):1}}
+
+/* ---------- utilidades ---------- */
+let spare=null;function gauss(){if(spare!==null){const s=spare;spare=null;return s}let u=0;while(!u)u=Math.random();const v=Math.random(),m=Math.sqrt(-2*Math.log(u));spare=m*Math.sin(2*Math.PI*v);return m*Math.cos(2*Math.PI*v)}
+const VMAXf=()=>P.rpm*Math.PI*P.D/60000;
+
+/* ---------- sensores ---------- */
+function sensorPose(s){const c=Math.cos(S.th),n=Math.sin(S.th);return{x:S.x+c*s.x-n*s.y,y:S.y+n*s.x+c*s.y,a:S.th+s.a*Math.PI/180}}
+function measure(s,st){
+ const T=STYPES[s.t],p=sensorPose(s),hits=[];
+ for(let k=0;k<T.rays;k++){const a=p.a+(T.rays>1?(k/(T.rays-1)-.5):0)*T.fov*Math.PI/180,dx=Math.cos(a),dy=Math.sin(a),h=ray(p.x,p.y,dx,dy,4200);hits.push({d:h.d,cos:h.cos,w:T.rays>1?Math.exp(-(((k/(T.rays-1)-.5)*2.2)**2)):1})}
+ st.hits=hits.map(h=>h.d);
+ let v,dc;
+ if(s.t==='ir'){let sum=0,ws=0;for(const h of hits){sum+=h.w*IR_K*Math.pow(h.cos,1.5)/((h.d+IR_D0)**2);ws+=h.w}
+  v=Math.round(clamp(IR_AMB+sum/ws+gauss()*3,0,1023))}
+ else if(s.t==='tof'||s.t==='tof6180'){let d=1e9;for(const h of hits)if(h.cos>.15)d=Math.min(d,h.d);
+  if(s.t==='tof'){v=d>T.max?8190:Math.round(Math.max(0,(d<T.min?T.min*.8+d*.3:d)+gauss()*(2+.015*d)))}
+  else v=d>T.max?255:Math.round(clamp(d+gauss()*1,0,254))}
+ else if(s.t==='us'){let d=1e9;for(const h of hits)if(h.cos>Math.cos(35*Math.PI/180))d=Math.min(d,h.d);
+  v=d>T.max?0:Math.round(Math.max(20,d+gauss()*(1.5+.003*d)))}
+ else{// Sharp
+  const d=Math.min(...hits.map(h=>h.d))/10,big=s.t==='sharp21',k=big?29.988:12.08,e=big?1.173:1.058,dmin=big?8:3.5;
+  const Vat=dc=>Math.pow(k/dc,1/e);let V=d<dmin?Vat(dmin)*d/dmin:Vat(Math.min(d,big?150:60));
+  V+=gauss()*.012+(Math.random()<.01?gauss()*.15:0);v=Math.round(clamp(V/5*1023,0,1023))}
+ st.val=v;st.n++}
+function distOf(s,v){
+ if(s.t==='ir'){const q=v-IR_AMB;return q>2?Math.max(0,Math.sqrt(IR_K/q)-IR_D0):9999}
+ if(s.t==='tof')return v>=8190?9999:v;
+ if(s.t==='tof6180')return v>=255?9999:v;
+ if(s.t==='us')return v<=0?9999:v;
+ const V=v*5/1023,big=s.t==='sharp21';if(V<(big?.42:.38))return 9999;
+ return big?29.988*Math.pow(V,-1.173)*10:12.08*Math.pow(V,-1.058)*10}
+function updateSensors(){
+ for(let i=0;i<SENS.length;i++){const s=SENS[i],st=S.sens[i],per=STYPES[s.t].per/1000;
+  if(per===0||S.t>=st.next){measure(s,st);st.next=S.t+per}}}
+
+/* ---------- robot ---------- */
+function bodyPts(){const c=Math.cos(S.th),n=Math.sin(S.th),hl=P.bl/2,hw=P.bw/2,o=P.off,pts=[];
+ for(const[a,b]of[[o+hl,hw],[o+hl,-hw],[o-hl,-hw],[o-hl,hw],[o+hl,0],[o-hl,0],[o,hw],[o,-hw]])pts.push([S.x+c*a-n*b,S.y+n*a+c*b]);return pts}
+function startPose(){const c=M.c;return{x:c/2,y:c/2-P.off*.0,th:Math.PI/2}}
+function placeRobot(){
+ const p=startPose();
+ S={...p,u:0,vy:0,r:0,cmdL:0,cmdR:0,mL:0,mR:0,t:S.t||0,tr:0,k:0,ctrl:1e9,encL:0,encR:0,wL:0,wR:0,sL:false,sR:false,
+  bias:(Math.random()*2-1)*P.gbias,sens:SENS.map(()=>({val:0,next:0,n:0,hits:[]})),plot:null,crash:S.crash||0,
+  inStart:true,runT0:null,runs:S.runs||[],clock:S.clock||0,lastHit:0,done:false};
+ trail=[];tele=[];}
+function reset(){
+ S={};placeRobot();overlay={walls:new Map(),text:new Map()};RUN=0;
+ try{prog=compile($('code').value);prog.setup&&prog.setup();hideMsg()}catch(e){prog=null;logE(e);showMsg('Error en el código: '+e.message,true)}
+ beginRun()}
+let RUN=0;
+function beginRun(){RUN++;if(prog&&prog.start)try{prog.start(RUN)}catch(e){logE(e);showMsg('Error en start(): '+e.message,true)}}
+// mapa guardado: lo que el robot anotó con markWall, atado a este laberinto
+let savedMap=null;try{savedMap=JSON.parse(localStorage.getItem('mazelab-map'))}catch{}
+function mazeSig(){return mazeKey+':'+(customWalls?'e'+customWalls.H.join('')+customWalls.V.join(''):P.seed+'/'+P.loops)}
+function saveMapNow(){savedMap={sig:mazeSig(),maze:MAZES[mazeKey].name,walls:[...overlay.walls].map(([k,h])=>[...k.split(',').map(Number),h?1:0])};try{localStorage.setItem('mazelab-map',JSON.stringify(savedMap))}catch{}mapInfo()}
+function mapInfo(){const el=$('mapinfo');if(!el)return;const ok=savedMap&&savedMap.sig===mazeSig();
+ el.innerHTML=ok?`Mapa guardado de este laberinto: <b>${savedMap.walls.length}</b> paredes vistas.`+(P.practica?' Cada intento arranca directo en la corrida rápida.':''):(savedMap?'El mapa guardado es de otro laberinto ('+savedMap.maze+'). ':'Todavía no hay mapa guardado. ')+'Se guarda solo cuando el robot termina de explorar.';$('mapdel').disabled=!savedMap}
+function nextRun(){if(S.clock>=600&&!P.practica){showMsg('Se terminaron los 10 minutos.',true);return}placeRobot();beginRun();hideMsg();renderRuns()}
+
+/* ---------- API ---------- */
+const sIdx=n=>{const i=SENS.findIndex(s=>s.n===n);if(i<0)throw Error('no hay un sensor llamado "'+n+'"');return i};
+const api={
+ setMotors:(l,r)=>{S.cmdL=clamp(+l||0,-255,255);S.cmdR=clamp(+r||0,-255,255)},
+ read:n=>S.sens[sIdx(n)].val,
+ dist:n=>{const i=sIdx(n);return distOf(SENS[i],S.sens[i].val)},
+ has:n=>SENS.some(s=>s.n===n),
+ sensorInfo:n=>{const s=SENS[sIdx(n)];return{type:s.t,x:s.x,y:s.y,ang:s.a,period:STYPES[s.t].per}},
+ encoders:()=>{if(!HAS_ENC)throw Error('este robot no tiene encoders');const k=P.cpr/(Math.PI*P.D);return{left:Math.floor(S.encL*k),right:Math.floor(S.encR*k)}},
+ gyro:()=>{if(!HAS_IMU)throw Error('este robot no tiene IMU');return S.r*180/Math.PI+S.bias+gauss()*P.gnoise},
+ markWall:(x,y,d,hay)=>{overlay.walls.set(x+','+y+','+d,!!hay)},
+ guardarMapa:()=>{saveMapNow()},
+ mapaGuardado:()=>savedMap&&savedMap.sig===mazeSig()?savedMap.walls.map(w=>[w[0],w[1],w[2],!!w[3]]):null,
+ cellText:(x,y,t)=>{overlay.text.set(x+','+y,String(t))},
+ clearMap:()=>{overlay={walls:new Map(),text:new Map()}},
+ constrain:clamp,map:(v,a,b,c,d)=>c+(v-a)*(d-c)/(b-a),abs:Math.abs,min:Math.min,max:Math.max,sign:Math.sign,sqrt:Math.sqrt,PI:Math.PI,
+ millis:()=>Math.floor(S.tr*1000),micros:()=>Math.floor(S.tr*1e6),
+ print:(...a)=>log(a.map(v=>typeof v==='number'?+v.toFixed(4):String(v)).join(' ')),
+ plot:v=>{S.plot=+v}};
+Object.defineProperties(api,{HAS_ENC:{get:()=>HAS_ENC},HAS_IMU:{get:()=>HAS_IMU},VMAX:{get:VMAXf},TRACK:{get:()=>P.W},DEADZONE:{get:()=>P.dz},WHEEL_D:{get:()=>P.D},
+ TICKS_PER_REV:{get:()=>P.cpr},MM_PER_TICK:{get:()=>Math.PI*P.D/P.cpr},dt:{get:()=>P.period/1000},
+ CELL:{get:()=>M.c},
+ V_BUSQUEDA:{get:()=>P.vbus},A_BUSQUEDA:{get:()=>P.abus},V_RAPIDA:{get:()=>P.vrap},A_RAPIDA:{get:()=>P.arap},W_GIRO:{get:()=>P.wgiro},ALFA_GIRO:{get:()=>P.agiro},
+ KP_PARED:{get:()=>P.kp},KI_PARED:{get:()=>P.ki},KD_PARED:{get:()=>P.kd},KP_RUMBO:{get:()=>P.kh},KV:{get:()=>P.kv},
+ UMBRAL_CENTRADO:{get:()=>P.ucen},UMBRAL_LATERAL:{get:()=>P.ulat},UMBRAL_FRENTE:{get:()=>P.ufre},UMBRAL_FRENO:{get:()=>P.ufreno},
+ PWM_AVANCE:{get:()=>P.pwa},PWM_GIRO:{get:()=>P.pwg},AJUSTE_GIRO:{get:()=>P.ajg/100},MANO:{get:()=>P.mano},VOLVER_EXPLORANDO:{get:()=>!!P.volver},CURVAS_SUAVES:{get:()=>P.suave!==false},USAR_MAPA_GUARDADO:{get:()=>!!P.practica},V_CURVA:{get:()=>P.vcur},WALL:{get:()=>M.t},MAZE_N:{get:()=>M.N},GOAL:{get:()=>M.goal.map(g=>[...g])}});
+function compile(src){
+ const f=new Function('__api','with(__api){\n'+src+'\n;return{setup:typeof setup==="function"?setup:null,start:typeof start==="function"?start:null,loop:typeof loop==="function"?loop:null}}');
+ const r=f(api);if(!r.loop)throw Error('falta la función loop()');return r}
+function log(t){logBuf.push({t});if(logBuf.length>200)logBuf.splice(0,logBuf.length-200);logDirty=true}
+function logE(e){logBuf.push({t:'⚠ '+(e&&e.message||e),e:1});logDirty=true}
+
+/* ---------- física ---------- */
+function phys(dt){
+ const m=P.mass/1000,rw=P.D/2000,W=P.W/1000,g=9.81,fw=P.wfrac/100;
+ const Wn=m*g+P.fan,Nw=Wn*fw/2,Nf=Wn*(1-fw),Ts=P.torque*.0980665,w0=P.rpm*Math.PI/30;
+ const bl=P.bl/1000,bw=P.bw/1000,I=m*(bl*bl+bw*bw)/12+m*(P.off/1000)**2;
+ const{u,vy,r}=S,vL=u-r*W/2,vR=u+r*W/2;
+ const duty=p=>{const a=Math.abs(p);return a<=P.dz?0:Math.sign(p)*(a-P.dz)/(255-P.dz)};
+ const mot=(d,v)=>clamp(Ts*(d-v/(w0*rw)),-Ts,Ts)/rw;
+ const Fmax=P.mu*Nw,crr=.015*Nw,me=Math.max(.004,.15*m);
+ // con agarre, parte del torque acelera la propia rueda (inercia): al piso llega kf del total
+ const meff=Math.min(m/2,2*I/(W*W)),kf=meff/(meff+me);
+ const wheel=(d,v,k)=>{const wk='w'+k,sk='s'+k;let ws=S[wk];
+  if(S[sk]&&(ws-v)*mot(d,v)<=0&&Math.abs(mot(d,v)*kf)<=Fmax)S[sk]=false;
+  if(!S[sk]){const Fm=mot(d,v)*kf;if(Math.abs(Fm)<=Fmax){S[wk]=v;return[Fm,Math.sqrt(Fmax*Fmax-Fm*Fm),v]}S[sk]=true;ws=v+Math.sign(Fm)*1e-4}
+  const tq=clamp(Ts*(d-ws/(w0*rw)),-Ts,Ts)/rw,s0=ws-v,h=Math.hypot(s0,vy)||1e-9,F=Fmax*s0/h;
+  let wn=ws+(tq-F)/me*dt;if((wn-v)*s0<=0){S[sk]=false;wn=v}
+  S[wk]=wn;return[F,Fmax*Math.abs(vy)/h,wn]};
+ // ningún par de motores es idéntico: uno rinde un poco más que el otro
+ const md=(P.mdiff||0)/200,[mL,aL,wL]=wheel(duty(S.mL)*(1+md),vL,'L'),[mR,aR,wR]=wheel(duty(S.mR)*(1-md),vR,'R');
+ S.encL+=wL*dt*1000;S.encR+=wR*dt*1000;
+ const FL=mL-crr*Math.tanh(vL/.01),FR=mR-crr*Math.tanh(vR/.01);
+ // patín (bolita) adelante del eje, con lo que no carga en las ruedas
+ const Ls=(P.off+P.bl/2*.7)/1000,sx=u,sy=vy+r*Ls,sp=Math.hypot(sx,sy),Fs=.25*Nf*Math.tanh(sp/.01);
+ const fsx=sp>1e-9?-Fs*sx/sp:0,fsy=sp>1e-9?-Fs*sy/sp:0;
+ const need=m*(u*r-vy/dt)-fsy,avail=aL+aR,Fyw=clamp(need,-avail,avail);
+ const Fx=FL+FR+fsx,Fy=Fyw+fsy,Mz=(FR-FL)*W/2+fsy*Ls;
+ S.u=u+(Fx/m+vy*r)*dt;S.vy=vy+(Fy/m-u*r)*dt;S.r=r+Mz/I*dt;
+ S.th+=S.r*dt;const c=Math.cos(S.th),n=Math.sin(S.th);
+ S.x+=(c*S.u-n*S.vy)*dt*1000;S.y+=(n*S.u+c*S.vy)*dt*1000}
+// choques: puntos del cuerpo dentro de paredes, y esquinas de paredes dentro del cuerpo
+function collide(){
+ const c=M.c,N=M.N;let px=0,py=0;
+ const pts=bodyPts();
+ for(const[x,y]of pts){const ix=Math.floor(x/c),iy=Math.floor(y/c);if(ix<0||iy<0||ix>=N||iy>=N)continue;
+  for(const r of M.byCell[iy*N+ix]){if(x>r.x0&&x<r.x1&&y>r.y0&&y<r.y1){
+   const l=x-r.x0,rr=r.x1-x,b=y-r.y0,t=r.y1-y,mn=Math.min(l,rr,b,t);
+   if(mn===l)px-=l;else if(mn===rr)px+=rr;else if(mn===b)py-=b;else py+=t;break}}}
+ // esquinas de paredes y postes dentro del cuerpo
+ const cs=Math.cos(S.th),sn=Math.sin(S.th),hl=P.bl/2,hw=P.bw/2,ix=Math.floor(S.x/c),iy=Math.floor(S.y/c);
+ for(let j=iy-1;j<=iy+1;j++)for(let i=ix-1;i<=ix+1;i++){if(i<0||j<0||i>=N||j>=N)continue;
+  for(const r of M.byCell[j*N+i])for(const[qx,qy]of[[r.x0,r.y0],[r.x1,r.y0],[r.x0,r.y1],[r.x1,r.y1]]){
+   const dx=qx-S.x,dy=qy-S.y,a=cs*dx+sn*dy-P.off,b=-sn*dx+cs*dy;
+   if(Math.abs(a)<hl&&Math.abs(b)<hw){const pa=hl-Math.abs(a),pb=hw-Math.abs(b);
+    if(pa<pb){const s=-Math.sign(a)*pa;px+=cs*s;py+=sn*s}else{const s=-Math.sign(b)*pb;px+=-sn*s;py+=cs*s}}}}
+ if(!px&&!py)return;
+ const L=Math.hypot(px,py),nx=px/L,ny=py/L;S.x+=px;S.y+=py;
+ // velocidad: se anula lo que entra en la pared y se frena lo tangencial
+ const c2=Math.cos(S.th),n2=Math.sin(S.th);let wx=c2*S.u-n2*S.vy,wy=n2*S.u+c2*S.vy;const vn=wx*nx+wy*ny;
+ if(vn<0){wx-=vn*nx;wy-=vn*ny;if(-vn>.12&&S.tr-S.lastHit>.25){S.crash++;S.lastHit=S.tr}}
+ wx*=.995;wy*=.995;S.u=c2*wx+n2*wy;S.vy=-n2*wx+c2*wy;S.r*=.97}
+
+/* ---------- paso de simulación ---------- */
+function cellOf(x,y){return[Math.floor(x/M.c),Math.floor(y/M.c)]}
+function step(){
+ const per=P.period/1000;S.ctrl+=DT;
+ updateSensors();
+ if(S.ctrl>=per-1e-9){S.ctrl=Math.min(S.ctrl-per,per);S.plot=null;
+  if(prog){try{prog.loop()}catch(e){logE(e);showMsg('Error en loop(): '+e.message,true);running=false;syncRun();prog=null}}
+  S.mL=S.cmdL;S.mR=S.cmdR}
+ phys(DT);if(S.k%2===0)collide();
+ S.t+=DT;S.tr+=DT;S.clock+=DT;S.k++;
+ if(S.k%20===0){
+  // reglas de micromouse: la corrida empieza al salir de la celda de largada y termina al entrar a la meta
+  const[cx,cy]=cellOf(S.x,S.y),inStart=cx===0&&cy===0,inGoal=M.goal.some(g=>g[0]===cx&&g[1]===cy);
+  if(S.inStart&&!inStart&&S.runT0===null)S.runT0=S.tr;
+  if(inStart&&S.runT0===null)S.inStart=true;
+  if(S.runT0!==null&&inGoal){const t=S.tr-S.runT0;S.runs.push({t,run:RUN});S.goalAt=S.tr;S.runT0=null;S.inStart=false;renderRuns();showMsg('¡Llegó a la meta! '+t.toFixed(3)+' s')}
+  if(inStart)S.inStart=true;
+  if(S.clock>=600&&running&&!P.practica){running=false;syncRun();showMsg('Se terminaron los 10 minutos de la competencia.',true)}}
+ if(S.k%40===0){const v=Math.hypot(S.u,S.vy);tele.push([S.t,S.wL,S.wR,S.plot]);if(tele.length>600)tele.shift();trail.push([S.x,S.y,v]);if(trail.length>6000)trail.shift()}
+}
+
+/* ---------- dibujo ---------- */
+const cv=$('cv'),ctx=cv.getContext('2d');let cam={x:0,y:0,z:.2},follow=false,mazeImg=null,edit=false;
+function drawMazeCache(){
+ const N=M.N,c=M.c,pad=40,sc=Math.min(1,2600/(N*c+2*pad)),w=Math.ceil((N*c+2*pad)*sc),cvs=document.createElement('canvas');cvs.width=w;cvs.height=w;
+ const g=cvs.getContext('2d');g.setTransform(sc,0,0,-sc,pad*sc,(N*c+pad)*sc);
+ g.fillStyle='#141414';g.fillRect(0,0,N*c,N*c);
+ for(const[x,y]of M.goal){g.fillStyle='rgba(228,0,43,.22)';g.fillRect(x*c,y*c,c,c)}
+ g.fillStyle='rgba(10,143,74,.28)';g.fillRect(0,0,c,c);
+ g.strokeStyle='rgba(255,255,255,.05)';g.lineWidth=1/sc;
+ for(let i=1;i<N;i++){g.beginPath();g.moveTo(i*c,0);g.lineTo(i*c,N*c);g.moveTo(0,i*c);g.lineTo(N*c,i*c);g.stroke()}
+ for(const r of M.rects){g.fillStyle=r.post?'#f2f2f2':'#d4002a';g.fillRect(r.x0,r.y0,r.x1-r.x0,r.y1-r.y0)}
+ mazeImg={cvs,sc,pad}}
+function toScreen(x,y){return[x*cam.z+cam.x,-y*cam.z+cam.y]}
+function fit(){const r=cv.getBoundingClientRect(),W=M.N*M.c,m=40;cam.z=Math.min((r.width-m)/W,(r.height-m)/W);cam.x=(r.width-W*cam.z)/2;cam.y=(r.height+W*cam.z)/2}
+function draw(){
+ const r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1;
+ if(cv.width!==Math.round(r.width*dpr)||cv.height!==Math.round(r.height*dpr)){cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,r.width,r.height);
+ if(follow){cam.x=r.width/2-S.x*cam.z;cam.y=r.height/2+S.y*cam.z}
+ ctx.save();ctx.translate(cam.x,cam.y);ctx.scale(cam.z,-cam.z);
+ const{cvs,sc,pad}=mazeImg;ctx.save();ctx.scale(1,-1);ctx.drawImage(cvs,-pad,-(M.N*M.c+pad),cvs.width/sc,cvs.height/sc);ctx.restore();
+ // mapa del robot
+ if($('showmap').checked){const c=M.c;ctx.lineWidth=Math.max(3,M.t*.5);ctx.lineCap='round';
+  for(const[k,hay]of overlay.walls){if(!hay)continue;const[x,y,d]=k.split(',').map(Number);ctx.strokeStyle='#29c5f6';ctx.beginPath();
+   const x0=x*c,y0=y*c;if(d===0){ctx.moveTo(x0+4,y0+c-M.t);ctx.lineTo(x0+c-4,y0+c-M.t)}else if(d===2){ctx.moveTo(x0+4,y0+M.t);ctx.lineTo(x0+c-4,y0+M.t)}else if(d===1){ctx.moveTo(x0+c-M.t,y0+4);ctx.lineTo(x0+c-M.t,y0+c-4)}else{ctx.moveTo(x0+M.t,y0+4);ctx.lineTo(x0+M.t,y0+c-4)}ctx.stroke()}
+  if(cam.z*c>22){ctx.save();ctx.scale(1,-1);ctx.fillStyle='rgba(255,255,255,.7)';ctx.font=`600 ${c*.26}px Archivo,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
+   for(const[k,t]of overlay.text){const[x,y]=k.split(',').map(Number);ctx.fillText(t,x*c+c/2,-(y*c+c/2))}ctx.restore()}}
+ // estela
+ ctx.lineWidth=2/cam.z;ctx.strokeStyle='rgba(41,197,246,.5)';ctx.beginPath();trail.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();
+ drawRobot();ctx.restore()}
+function drawRobot(){
+ const c=Math.cos(S.th),n=Math.sin(S.th);
+ if($('showrays').checked)SENS.forEach((s,i)=>{const st=S.sens[i],p=sensorPose(s),T=STYPES[s.t];if(!st.hits.length)return;
+  ctx.fillStyle='rgba(255,176,0,.12)';ctx.strokeStyle='rgba(255,176,0,.75)';ctx.lineWidth=1.2/cam.z;ctx.beginPath();ctx.moveTo(p.x,p.y);
+  st.hits.forEach((d,k)=>{const a=p.a+(T.rays>1?(k/(T.rays-1)-.5):0)*T.fov*Math.PI/180,dd=Math.min(d,s.t==='us'?4000:1300);ctx.lineTo(p.x+Math.cos(a)*dd,p.y+Math.sin(a)*dd)});ctx.closePath();ctx.fill();ctx.stroke()});
+ ctx.save();ctx.translate(S.x,S.y);ctx.rotate(S.th);
+ const wt=Math.max(4,P.D*.35);ctx.fillStyle='#222';ctx.fillRect(-P.D/2,P.W/2-wt/2,P.D,wt);ctx.fillRect(-P.D/2,-P.W/2-wt/2,P.D,wt);
+ if(P.wfrac>=100){ctx.fillRect(-P.D/2-P.D*1.05,P.W/2-wt/2,P.D,wt);ctx.fillRect(-P.D/2-P.D*1.05,-P.W/2-wt/2,P.D,wt)}
+ ctx.fillStyle='rgba(23,58,99,.92)';ctx.strokeStyle='#fff';ctx.lineWidth=1.5/cam.z;ctx.fillRect(P.off-P.bl/2,-P.bw/2,P.bl,P.bw);ctx.strokeRect(P.off-P.bl/2,-P.bw/2,P.bl,P.bw);
+ if(P.fan>0){ctx.beginPath();ctx.arc(P.off,0,Math.min(P.bl,P.bw)*.22,0,7);ctx.strokeStyle='#29c5f6';ctx.stroke()}
+ ctx.fillStyle='#e4002b';ctx.beginPath();ctx.moveTo(P.off+P.bl/2-2,0);ctx.lineTo(P.off+P.bl/2-12,6);ctx.lineTo(P.off+P.bl/2-12,-6);ctx.fill();
+ for(const s of SENS){ctx.fillStyle='#ffb000';ctx.beginPath();ctx.arc(s.x,s.y,Math.max(2.5,P.bw*.04),0,7);ctx.fill()}
+ ctx.restore()}
+function drawChart(){const c=$('chart'),r=c.getBoundingClientRect(),dpr=devicePixelRatio||1;if(!r.width)return;c.width=r.width*dpr;c.height=r.height*dpr;const g=c.getContext('2d');g.scale(dpr,dpr);
+ const W=r.width,H=r.height,ink=getComputedStyle(document.body).color;g.strokeStyle='rgba(128,128,128,.3)';g.beginPath();g.moveTo(0,H/2);g.lineTo(W,H/2);g.stroke();
+ if(tele.length<2)return;const t1=tele.at(-1)[0],t0=t1-6,vm=Math.max(.2,VMAXf()),X=t=>(t-t0)/6*(W-70);
+ // escala de plot(): el máximo de la ventana, redondeado (mínimo ±5)
+ let pm=5;for(const p of tele)if(p[0]>=t0&&p[3]!=null)pm=Math.max(pm,Math.abs(p[3]));pm=Math.ceil(pm/5)*5;
+ const ser=[[1,'#e4002b','rueda izq'],[2,'#29c5f6','rueda der'],[3,ink,'plot()']];
+ ser.forEach(([k,col,lab],j)=>{g.strokeStyle=col;g.lineWidth=k===3?2:1.5;g.beginPath();let first=true;for(const p of tele){if(p[0]<t0||p[k]==null){first=true;continue}const y=H/2-p[k]/(k===3?pm:vm)*(H/2-6);first?g.moveTo(X(p[0]),y):g.lineTo(X(p[0]),y);first=false}g.stroke();g.fillStyle=col;g.font='12px Archivo,sans-serif';g.fillText(lab,W-64,14+j*15)});
+ g.fillStyle='rgba(128,128,128,.9)';g.fillText('ruedas ±'+vm.toFixed(2)+' m/s · plot ±'+pm,4,12)}
+
+/* ---------- interfaz ---------- */
+function showMsg(t,err){const m=$('msg');m.textContent=t;m.className=err?'err':'';m.style.display='block'}
+function hideMsg(){$('msg').style.display='none'}
+function syncRun(){$('run').textContent=running?'Pausar':'Iniciar';$('run').className=running?'pri':'red'}
+function prmHTML(d){const[g,k,l,mn,mx,st,u]=d;return`<div class="prm"><label for="r-${k}">${l}</label><div class="num"><input type="number" id="n-${k}" min="${mn}" max="${mx}" step="${st}" aria-label="${l}"><em>${u}</em></div><input type="range" id="r-${k}" min="${mn}" max="${mx}" step="${st}"></div>`}
+for(const g of['robot','enc','imu','maze','vel','pid','umb','sin'])$('g-'+g).innerHTML=DEFS.filter(d=>d[0]===g).map(prmHTML).join('');
+function setUI(){for(const d of DEFS){const k=d[1];$('n-'+k).value=P[k];$('r-'+k).value=P[k]}syncAlgo();$('hasEnc').checked=HAS_ENC;$('volver').checked=!!P.volver;$('suave').checked=P.suave!==false;$('practica').checked=!!P.practica;$('auto').checked=!!P.auto;mapInfo();$('hasImu').checked=HAS_IMU;$('g-enc').style.display=HAS_ENC?'':'none';$('g-imu').style.display=HAS_IMU?'':'none';sensTable();derived();modelsHTML();mazesHTML()}
+for(const d of DEFS){const k=d[1],on=v=>{v=clamp(+v,d[3],d[4]);if(isNaN(v))return;P[k]=v;$('n-'+k).value=v;$('r-'+k).value=v;
+  if(k==='seed'||k==='loops'){customWalls=null;buildMaze();placeRobot();fit();mapInfo()}derived();save()};
+ $('r-'+k).oninput=e=>on(e.target.value);$('n-'+k).onchange=e=>on(e.target.value)}
+$('algo').onchange=e=>{const a=e.target.value;if(a==='propio')return;if(a!=='flood')P.mano=a;$('code').value=TPL[a==='flood'?'flood':'pared'];$('tpl').value=a==='flood'?'flood':'pared';S={};reset();syncAlgo();save();renderRuns()};
+$('practica').onchange=e=>{P.practica=e.target.checked;mapInfo();save()};
+$('auto').onchange=e=>{P.auto=e.target.checked;save()};
+$('mapdel').onclick=()=>{savedMap=null;try{localStorage.removeItem('mazelab-map')}catch{}mapInfo()};
+$('suave').onchange=e=>{P.suave=e.target.checked;derived();save()};
+$('volver').onchange=e=>{P.volver=e.target.checked;save()};
+$('ctlreset').onclick=()=>{const md=MODELS[modelKey];for(const d of DEFS)if(['vel','pid','umb','sin'].includes(d[0]))P[d[1]]=d[7];P.mano='izq';P.volver=true;P.suave=true;Object.assign(P,md.C||{});setUI();save()};
+$('hasEnc').onchange=e=>{HAS_ENC=e.target.checked;setUI();save()};
+$('hasImu').onchange=e=>{HAS_IMU=e.target.checked;setUI();save()};
+function sensTable(){
+ $('stab').innerHTML='<thead><tr><th>Nombre</th><th>Tipo</th><th>x</th><th>y</th><th>Ángulo</th><th></th></tr></thead><tbody>'+SENS.map((s,i)=>`<tr>
+  <td style="width:58px"><input data-i="${i}" data-k="n" value="${s.n}" aria-label="Nombre"></td>
+  <td><select data-i="${i}" data-k="t" aria-label="Tipo">${Object.entries(STYPES).map(([k,t])=>`<option value="${k}"${k===s.t?' selected':''}>${t.name.replace(/ \(.*\)/,'')}</option>`).join('')}</select></td>
+  <td style="width:52px"><input data-i="${i}" data-k="x" type="number" value="${s.x}" aria-label="x"></td>
+  <td style="width:52px"><input data-i="${i}" data-k="y" type="number" value="${s.y}" aria-label="y"></td>
+  <td style="width:56px"><input data-i="${i}" data-k="a" type="number" value="${s.a}" aria-label="Ángulo"></td>
+  <td><button class="x" data-del="${i}" aria-label="Quitar">✕</button></td></tr>`).join('')+'</tbody>';
+ $('stab').querySelectorAll('[data-k]').forEach(el=>el.onchange=e=>{const i=+el.dataset.i,k=el.dataset.k;let v=el.value;if('xya'.includes(k))v=+v||0;else v=String(v).trim().slice(0,8)||'S'+i;SENS[i][k]=v;placeRobot();sensTable();save()});
+ $('stab').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{SENS.splice(+b.dataset.del,1);placeRobot();sensTable();save()});
+ const tipos=[...new Set(SENS.map(s=>s.t))];
+ $('sinfo').innerHTML=SENS.length?tipos.map(t=>`<b>${STYPES[t].name}</b>: ${STYPES[t].per?'una medición cada '+STYPES[t].per+' ms':'se lee en cada loop'}`).join('<br>'):'<span class="warn">El robot no tiene sensores de distancia.</span>'}
+$('sadd').onclick=()=>{SENS.push({n:'S'+(SENS.length+1),t:'tof',x:20,y:0,a:0});placeRobot();sensTable();save()};
+$('stypes').innerHTML=Object.values(STYPES).map(t=>`<b>${t.name}</b>: ${t.desc}`).join('<br><br>');
+function derived(){
+ const vmax=VMAXf(),m=P.mass/1000,Ts=P.torque*.0980665,rw=P.D/2000,ge=9.81+P.fan/m,aT=2*Ts/rw/m,aG=P.mu*ge*P.wfrac/100;
+ const inner=M.c-M.t,rad=Math.hypot(Math.max(Math.abs(P.off+P.bl/2),Math.abs(P.off-P.bl/2)),P.bw/2);
+ // curva senoidal: pico de aceleración lateral = v²·π²/(4L), con L = R/K
+ let K=0;for(let i=0;i<200;i++){const u=(i+.5)/200;K+=Math.cos(Math.PI/4*(1-Math.cos(Math.PI*u)))/200}
+ const R=M.c/2000,L=R/K,fk=Math.PI*Math.PI/(4*L),ac=P.vcur*P.vcur*fk,vlim=Math.sqrt(aG/fk);
+ $('curvainfo').innerHTML=`Curva de media celda (${(R*1000).toFixed(0)} mm, ${(L*1000).toFixed(0)} mm de largo) a <b>${P.vcur.toFixed(2)} m/s</b>: aceleración lateral máxima <b>${(ac/9.81).toFixed(2)} g</b> (agarre máximo ${(aG/9.81).toFixed(2)} g → patina por encima de ~${vlim.toFixed(2)} m/s)`+(ac>aG*.85?'<br><span class="warn">Muy cerca o por encima del agarre: va a patinar en las curvas.</span>':'');
+ $('derived').innerHTML=`Velocidad máxima teórica <b>${vmax.toFixed(2)} m/s</b><br>Aceleración máxima <b>${Math.min(aT,aG).toFixed(1)} m/s²</b> (limita ${aT<aG?'el torque':'el agarre'})<br>Agarre máximo <b>${(aG/9.81).toFixed(2)} g</b>`+
+  `<br>Ancho libre de la celda <b>${inner} mm</b> · el robot mide <b>${P.bw} mm</b> de ancho`+(P.bw>inner-10?'<br><span class="warn">No entra cómodo en los pasillos.</span>':'')+
+  `<br>Radio para girar en el lugar <b>${rad.toFixed(0)} mm</b>`+(rad>inner/2?' <span class="warn">: roza las paredes al girar en el lugar.</span>':' (entra)')}
+function modelsHTML(){$('models').innerHTML=Object.entries(MODELS).map(([k,m])=>`<button data-m="${k}" class="${k===modelKey?'on':''}">${m.name}<small>${m.sub}</small></button>`).join('');
+ $('models').querySelectorAll('button').forEach(b=>b.onclick=()=>loadModel(b.dataset.m,true))}
+function mazesHTML(){$('mazes').innerHTML=Object.entries(MAZES).map(([k,m])=>`<button data-k="${k}" class="${k===mazeKey?'on':''}">${m.name}</button>`).join('');
+ $('mazes').querySelectorAll('button').forEach(b=>b.onclick=()=>{mazeKey=b.dataset.k;P.loops=MAZES[mazeKey].loops;customWalls=null;buildMaze();reset();setUI();fit();save()});
+ const d=MAZES[mazeKey];$('minfo').innerHTML=(P.loops>0?'Con caminos alternativos: el seguidor de pared puede quedar dando vueltas alrededor de una isla. ':'Laberinto perfecto (sin islas): el seguidor de pared siempre llega. ')+`${d.N} × ${d.N} celdas de <b>${d.c} mm</b>, paredes de ${d.t} mm · meta: ${d.goal==='centro'?'las 4 celdas del centro':'la esquina opuesta'} · largada abajo a la izquierda, mirando al norte`+(customWalls?'<br>Laberinto editado a mano.':'')}
+const ALGOS={
+ flood:'<b>Floodfill</b>, el algoritmo clásico de micromouse. El robot va de celda en celda; en el centro de cada una lee las paredes con sus sensores y las anota en su mapa (líneas celestes). Después numera todas las celdas con su distancia a la meta, como si se inundara el laberinto desde el centro (los números en las celdas). Las paredes que todavía no vio las supone abiertas. Siempre avanza a la celda vecina con el número más bajo. Al llegar a la meta vuelve explorando. En la corrida rápida usa solo lo que exploró y va por el camino más corto, agrupando las rectas.<br><b>Necesita encoders</b> (para saber cuánto avanzó). El IMU es opcional: sin IMU gira y mantiene el rumbo con los encoders.',
+ izq:'<b>Seguidor de pared, mano izquierda.</b> Como caminar con la mano apoyada en la pared izquierda: si a la izquierda hay abertura, dobla; si no, sigue derecho; si adelante hay pared, dobla a la derecha. No arma mapa ni sabe dónde está la meta. En un laberinto perfecto (sin islas) siempre llega, pero no por el camino más corto. Si la meta está en el centro o hay islas, puede quedar dando vueltas.<br>Anda con o sin encoders e IMU: sin IMU gira por tiempo (ajustá <i>Ajuste del giro por tiempo</i>).',
+ der:'<b>Seguidor de pared, mano derecha.</b> Igual que el de mano izquierda, pero con la mano apoyada en la pared derecha: dobla a la derecha cada vez que puede.<br>Anda con o sin encoders e IMU: sin IMU gira por tiempo (ajustá <i>Ajuste del giro por tiempo</i>).',
+ propio:'<b>Programa propio.</b> El código de la pestaña Código no es una de las plantillas. Elegí un algoritmo de la lista para reemplazarlo.'};
+function algoOf(code){if(/MICROMOUSE FLOODFILL/.test(code))return'flood';if(/SEGUIDOR DE PARED/.test(code))return P.mano==='der'?'der':'izq';return'propio'}
+function syncAlgo(){const a=algoOf($('code').value);$('algo').value=a;$('algoinfo').innerHTML=ALGOS[a];$('hud').textContent='Algoritmo: '+$('algo').selectedOptions[0].textContent+' · arrastrá para mover, rueda para zoom'}
+function loadModel(k,full){const md=MODELS[k];modelKey=k;for(const d of DEFS)if(d[0]!=='maze')P[d[1]]=d[7];P.mano='izq';P.volver=true;P.suave=true;Object.assign(P,md.P,md.C||{});SENS=md.S.map(s=>({...s}));HAS_ENC=md.enc;HAS_IMU=md.imu;
+ if(full){if(md.maze!==mazeKey){mazeKey=md.maze;P.loops=MAZES[mazeKey].loops;customWalls=null;buildMaze()}$('tpl').value=md.tpl;$('code').value=TPL[md.tpl]}
+ setUI();reset();fit();save()}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+b.dataset.t))});
+$('run').onclick=()=>{running=!running;syncRun()};
+$('reset').onclick=()=>{S={};reset();running=false;syncRun();renderRuns()};
+$('next').onclick=()=>nextRun();
+$('follow').onclick=()=>{follow=!follow;$('follow').classList.toggle('on',follow)};
+$('fit').onclick=()=>{follow=false;$('follow').classList.remove('on');fit()};
+$('compile').onclick=()=>{S={};reset();running=true;syncRun();save();renderRuns()};
+$('tplload').onclick=()=>{$('code').value=TPL[$('tpl').value];setTimeout(syncAlgo);S={};reset();save();renderRuns()};
+$('clr').onclick=()=>{logBuf=[];logDirty=true};
+$('code').addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();const t=e.target,s=t.selectionStart;t.setRangeText('  ',s,t.selectionEnd,'end')}});
+$('code').addEventListener('input',()=>{save();syncAlgo()});
+$('newmaze').onclick=()=>{P.seed=1+Math.floor(Math.random()*9999);customWalls=null;buildMaze();reset();setUI();fit();save();renderRuns()};
+$('editbtn').onclick=()=>{edit=!edit;$('editbtn').classList.toggle('on',edit);cv.classList.toggle('edit',edit)};
+function renderRuns(){const r=S.runs||[];if(!r.length){$('runs').textContent='Todavía no llegó a la meta.';return}
+ const best=Math.min(...r.map(x=>x.t));$('runs').innerHTML='<table class="t"><thead><tr><th>#</th><th>Intento</th><th>Tiempo</th></tr></thead><tbody>'+r.map((x,i)=>`<tr><td>${i+1}</td><td>${x.run}</td><td class="${x.t===best?'ok':''}">${x.t.toFixed(3)} s</td></tr>`).join('')+'</tbody></table>'}
+// cámara y editor
+let drag=null;
+cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect(),sx=e.clientX-r.left,sy=e.clientY-r.top;
+ if(edit){const wx=(sx-cam.x)/cam.z,wy=-(sy-cam.y)/cam.z,c=M.c,N=M.N,fx=wx/c,fy=wy/c,ix=Math.round(fx),iy=Math.round(fy);
+  if(Math.abs(fx-ix)<Math.abs(fy-iy)){const y=Math.floor(fy);if(ix>0&&ix<N&&y>=0&&y<N)M.V[y*(N+1)+ix]^=1}
+  else{const x=Math.floor(fx);if(iy>0&&iy<N&&x>=0&&x<N)M.H[iy*N+x]^=1}
+  customWalls={key:mazeKey,N,H:[...M.H],V:[...M.V]};const keep={H:M.H,V:M.V};buildMaze();mazesHTML();save();return}
+ drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(!drag)return;follow=false;$('follow').classList.remove('on');cam.x=drag.cx+e.clientX-drag.x;cam.y=drag.cy+e.clientY-drag.y});
+cv.addEventListener('pointerup',()=>drag=null);
+cv.addEventListener('wheel',e=>{e.preventDefault();const r=cv.getBoundingClientRect(),sx=e.clientX-r.left,sy=e.clientY-r.top,k=Math.exp(-e.deltaY*.0015),z=clamp(cam.z*k,.02,8);
+ cam.x=sx-(sx-cam.x)*z/cam.z;cam.y=sy-(sy-cam.y)*z/cam.z;cam.z=z},{passive:false});
+// persistencia
+let saveT=0;
+function snap(){return{P,SENS,HAS_ENC,HAS_IMU,modelKey,mazeKey,customWalls,code:$('code').value}}
+function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem('mazelab-v1',JSON.stringify(snap()))}catch{}},300)}
+function loadLS(){try{return JSON.parse(localStorage.getItem('mazelab-v1'))||null}catch{return null}}
+
+/* ---------- bucle principal ---------- */
+let lastF=performance.now(),acc=0,uiT=0;
+function frame(now){
+ const el=Math.min(.05,(now-lastF)/1000);lastF=now;
+ if(running){acc+=el*+$('speed').value;const t0=performance.now();let n=0;while(acc>=DT&&performance.now()-t0<40){step();acc-=DT;n++}if(acc>.2)acc=0
+  // repetir: cuando llegó a la meta y quedó quieto, vuelve solo a la largada (conserva la memoria)
+  if(P.auto&&S.goalAt!=null&&S.tr-S.goalAt>1&&Math.hypot(S.u,S.vy)<.03){S.goalAt=null;nextRun()}}
+ draw();
+ if(now-uiT>100){uiT=now;updUI()}
+ requestAnimationFrame(frame)}
+function updUI(){
+ $('sv').textContent=Math.hypot(S.u,S.vy).toFixed(2)+' m/s';
+ $('sl').textContent=S.runT0!=null?(S.tr-S.runT0).toFixed(2)+' s':'—';
+ const r=S.runs||[];$('sb').textContent=r.length?Math.min(...r.map(x=>x.t)).toFixed(2)+' s':'—';$('sn').textContent=r.length;
+ const left=Math.max(0,600-S.clock);$('sc').textContent=Math.floor(left/60)+':'+String(Math.floor(left%60)).padStart(2,'0');$('sk').textContent=S.crash;
+ $('sbars').innerHTML=SENS.map((s,i)=>{const v=S.sens[i].val,d=distOf(s,v),full=STYPES[s.t].unit==='ADC'?v/1023:1-Math.min(d,1000)/1000;
+  return`<div class="sb"><span>${s.n}</span><i style="width:${(clamp(full,0,1)*100).toFixed(0)}%"></i><span>${v}${STYPES[s.t].unit==='ADC'?'':' mm'}</span></div>`}).join('')||'<span class="note">Sin sensores</span>';
+ drawChart();
+ if(logDirty){logDirty=false;const o=$('out');o.innerHTML='';for(const l of logBuf){const d=document.createElement('div');d.textContent=l.t;if(l.e)d.className='e';o.appendChild(d)}o.scrollTop=o.scrollHeight}}
+
+/* ---------- arranque ---------- */
+(function init(){
+ const sv=loadLS();
+ if(sv&&sv.P){P={...DEFAULT,...sv.P};SENS=sv.SENS||[];HAS_ENC=!!sv.HAS_ENC;HAS_IMU=!!sv.HAS_IMU;modelKey=sv.modelKey||'clasico';mazeKey=MAZES[sv.mazeKey]?sv.mazeKey:'mm16';customWalls=sv.customWalls||null;$('code').value=sv.code||TPL.flood;$('tpl').value='flood'}
+ else{const md=MODELS.clasico;Object.assign(P,md.P);SENS=md.S.map(s=>({...s}));HAS_ENC=md.enc;HAS_IMU=md.imu;mazeKey=md.maze;$('code').value=TPL.flood}
+ buildMaze();setUI();reset();syncRun();
+ requestAnimationFrame(()=>{fit();requestAnimationFrame(frame)})})();
+window.mz={step,reset,nextRun,get S(){return S},get P(){return P},get M(){return M},get SENS(){return SENS},get log(){return logBuf},get overlay(){return overlay},get prog(){return prog},loadModel,
+ setMaze:k=>{if(k!==mazeKey)P.loops=MAZES[k].loops;mazeKey=k;customWalls=null;buildMaze();reset();setUI()},pause:()=>{running=false;syncRun()}};
+</script>
+<script src="/simuladores/xprit.js"></script>
+</body>
+</html>

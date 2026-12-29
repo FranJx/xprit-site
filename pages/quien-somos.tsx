@@ -1,199 +1,105 @@
 import Head from 'next/head'
 import Link from 'next/link'
+import type { ReactElement } from 'react'
+import { Encabezado, Sitio } from '../components/xprit/Sitio'
+import Clip from '../components/xprit/Clip'
+import TarjetaRobot from '../components/xprit/TarjetaRobot'
+import { listarRobots, type Robot } from '../lib/robots'
 
-export default function QuienSomos() {
-  const team = [
-    { name: 'Franco Joaquín Aguirre Elizalde', role: 'Fundador y Líder técnico', area: '8+ años en robótica, 40+ podios en competencias' },
-    { name: 'Marcelo David Benitez', role: 'Co-lider y Diseñador', area: 'Años de experiencia en Robotica educativa y de Competencia' },
-    { name: 'Equipo de electrónica', role: 'Diseño de placas y firmware', area: 'XT-Prime, XT-RC, XT-Samurai' },
-    { name: 'Equipo de programación', role: 'Software y algoritmos', area: 'IA, visión por computadora, sistemas autónomos' },
-  ]
+// Cada resultado es un bloque; la columna crece con la cantidad de resultados del año.
+const TRAYECTORIA: { anio: number; resultados: { titulo: string; lugar: string; oro?: boolean }[] }[] = [
+  { anio: 2020, resultados: [{ titulo: 'Campeones de Sumo RC', lugar: 'Robotic People Fest', oro: true }] },
+  { anio: 2023, resultados: [{ titulo: 'Campeones de la WRO Argentina', lugar: 'Future Engineers', oro: true }, { titulo: 'WRO Internacional', lugar: 'Panamá' }, { titulo: 'Tercer puesto en Minisumo Pro', lugar: 'Liga Nacional de Robótica' }] },
+  { anio: 2024, resultados: [{ titulo: 'Subcampeones de la WRO Argentina', lugar: 'Future Engineers' }, { titulo: 'Top 30 en RoboChallenge', lugar: 'Rumania' }] },
+  { anio: 2025, resultados: [{ titulo: 'Campeones de la WRO Argentina', lugar: 'Future Engineers', oro: true }, { titulo: 'WRO Internacional', lugar: 'Singapur' }, { titulo: 'RSM Challenge', lugar: 'Brasil' }, { titulo: 'Nueve podios en la Copa Robótica Misiones', lugar: 'Jardín América' }] },
+  { anio: 2026, resultados: [{ titulo: 'Siete podios en MakerTech', lugar: 'Encuentro tecnológico' }, { titulo: 'Seis podios en la Competencia Nacional', lugar: 'Paraná' }, { titulo: 'Podios en la Copa Robótica', lugar: 'Misiones' }] },
+]
 
-  const logros = [
-    { num: '90+', desc: 'Podios en competiciones nacionales e internacionales' },
-    { num: '2', desc: 'Campeonatos Nacionales WRO (2023, 2025)' },
-    { num: '20+', desc: 'Robots desarrollados para competencia' },
-    { num: '3+', desc: 'Placas electrónicas propias diseñadas' },
-  ]
+// Tomado de los diplomas y las placas que aparecen en cada foto.
+const PODIOS: { torneo: string; lugar: string; foto: string; alt: string; puestos: [1 | 2 | 3, string][] }[] = [
+  { torneo: 'Encuentro MakerTech', lugar: 'Octubre de 2026', foto: 'maker-tech', alt: 'Dos integrantes del equipo con seis trofeos y siete diplomas sobre un dohyo', puestos: [[1, 'Laberinto'], [1, 'Fútbol'], [1, 'Minisumo'], [1, 'Carrera'], [2, 'Carrera'], [2, 'Minisumo'], [2, 'Laberinto']] },
+  { torneo: 'Competencia Nacional de Robótica', lugar: 'Paraná, agosto de 2026', foto: 'parana', alt: 'Seis trofeos: uno dorado, dos plateados y tres de bronce', puestos: [[1, 'Minisumo Pro'], [2, 'Minisumo Pro'], [2, 'Segundo puesto'], [3, 'Minisumo'], [3, 'Microsumo'], [3, 'Carreras']] },
+  { torneo: 'Copa Robótica Misiones', lugar: 'Final en Jardín América, 2025', foto: 'copa-misiones', alt: 'Robots, medallas y nueve diplomas sobre la bandera de XpriT', puestos: [[1, 'Minisumo Autónomo Pro'], [1, 'Minisumo RC'], [2, 'Minisumo Autónomo Pro'], [2, 'Fútbol Amateur'], [3, 'Minisumo Autónomo Pro'], [3, 'Minisumo RC'], [3, 'Sumo Pro RC'], [3, 'Sumo Amateur RC'], [3, 'Fútbol Pro']] },
+]
 
-  const robots = [
-    'Tokio XT', 'Seúl XT', 'IkarI XT', 'Predator XT', 'BoltBot XT', 'Thunder XT',
-    'Snorlax XT', 'ElTitán XT', 'Sharp XT', 'Winner XT', 'Mike XT', 'Speedy Be XT',
-    'Speedy Be Turbo XT'
-  ]
+export async function getStaticProps() {
+  const robots = await listarRobots()
+  return { props: { robots: robots.slice(0, 3), total: robots.length }, revalidate: 60 }
+}
 
-  const placas = [
-    { nombre: 'XT-Prime', desc: 'Placa principal para robots autónomos multisensores' },
-    { nombre: 'XT-RC', desc: 'Placa compacta para control por radiocontrol y motores' },
-    { nombre: 'XT-Samurai', desc: 'Versión avanzada para robots de alto rendimiento' },
-  ]
-
+export default function Equipo({ robots, total }: { robots: Robot[]; total: number }) {
   return (
     <>
       <Head>
-        <title>Quiénes somos — XpriT Robotics</title>
-        <meta name="description" content="XpriT Robotics: equipo argentino de robótica con 90+ podios, campeón WRO 2023 y 2025, hardware propio y tecnología de nivel internacional." />
+        <title>Equipo | XpriT</title>
+        <meta name="description" content="El equipo de robótica de XpriT, de Misiones: Franco Aguirre Elizalde, Marcelo Benítez y sus alumnos." />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta property="og:title" content="El equipo de XpriT" />
+        <meta property="og:image" content="https://xprit-robotics.com/fotos/equipo/espaldas.webp" />
       </Head>
-      <main className="min-h-screen">
-        {/* Hero */}
-        <section className="py-16 px-8 bg-gradient-to-br from-cyan-900/30 to-blue-900/30 border-b border-gray-800">
-          <div className="max-w-4xl mx-auto">
-            <h1 className="text-5xl font-bold mb-4 text-cyan-300">XpriT Robotics</h1>
-            <p className="text-xl text-gray-300">Robótica argentina de nivel internacional</p>
+      <div className="eq-hero">
+        <Encabezado color="#fff" />
+        <div className="w eq-in">
+          <h1 className="gang">Equipo</h1>
+          <div>
+            <p>Diseñamos, armamos y programamos nuestros robots en Misiones, y salimos a competir con ellos desde 2020.</p>
+            <div className="acc"><Link className="boton" href="/robots">Ver los robots</Link><a className="boton dos" href="#podios">Ver los podios</a></div>
+          </div>
+        </div>
+        <img src="/fotos/equipo/espaldas.webp" srcSet="/fotos/equipo/espaldas-m.webp 1280w, /fotos/equipo/espaldas.webp 2560w" sizes="100vw" fetchPriority="high" alt="Nueve integrantes del equipo, de espaldas, señalan el logo de XpriT en sus remeras. Adelante, sus robots y diplomas sobre un dohyo." />
+      </div>
+      <main>
+        <section className="w eq-gente" aria-label="Integrantes">
+          <article className="p1"><h2>Franco <span>Aguirre Elizalde</span></h2><p className="rol">Fundador y líder técnico</p><p>Compite, diseña las placas y desarrolla los robots de XpriT.</p></article>
+          <article className="p2"><h2>Marcelo <span>Benítez</span></h2><p className="rol">Colíder y diseñador</p><p>Trabaja en robótica educativa y de competencia. Diseñó el <Link href="/robots/predator-xt">Predator</Link>.</p></article>
+          <article className="p3"><h2>Los alumnos</h2><p className="rol">Construyen y compiten</p><p>Arman, programan y llevan sus robots a la pista junto a Franco y Marcelo.</p></article>
+        </section>
+        <section className="w sec" id="podios">
+          <h2>{PODIOS.reduce((n, p) => n + p.puestos.length, 0)} podios en tres torneos</h2>
+          <div className="med">
+            {PODIOS.map((p) => (
+              <article key={p.torneo}>
+                <img src={`/fotos/equipo/${p.foto}.webp`} alt={p.alt} loading="lazy" />
+                <h3>{p.torneo}</h3><p>{p.lugar}</p>
+                <ol>{p.puestos.map(([n, c], k) => <li key={k} className={`l${n}`}><b>{n}°</b>{c}</li>)}</ol>
+              </article>
+            ))}
           </div>
         </section>
-
-        <div className="max-w-4xl mx-auto p-8">
-          
-          {/* Historia */}
-          <section className="mb-16">
-            <h2 className="text-3xl font-bold mb-6 text-cyan-300">Historia</h2>
-            <div className="space-y-4 text-gray-300 leading-relaxed">
-              <p>
-                XpriT Robotics fue fundado alrededor del año <strong>2020</strong> como un proyecto independiente dedicado al desarrollo de robots competitivos y hardware electrónico propio.
-              </p>
-              <p>
-                El equipo nació en <strong>Misiones, Argentina</strong>, impulsado por <strong>Franco Joaquín Aguirre Elizalde</strong>, competidor con más de 8 años de experiencia en robótica y + de 100 podios en competencias provinciales, nacionales e internacionales.
-              </p>
-              <p>
-                Con el tiempo, XpriT Robotics pasó de ser un simple proyecto personal a una marca completa dedicada al diseño de robots, placas electrónicas y sistemas para competencias de alto rendimiento.
-              </p>
-            </div>
-          </section>
-
-          {/* Misión y Visión */}
-          <div className="grid md:grid-cols-2 gap-8 mb-16">
-            <div className="p-6 bg-gray-800 border border-gray-700 rounded-lg">
-              <h3 className="text-2xl font-bold mb-4 text-cyan-300">Misión</h3>
-              <p className="text-gray-300 leading-relaxed">
-                Crear tecnología robótica de alta calidad de forma accesible, eficiente y abierta, demostrando que desde Argentina se puede desarrollar hardware de nivel competitivo internacional.
-              </p>
-            </div>
-            <div className="p-6 bg-gray-800 border border-gray-700 rounded-lg">
-              <h3 className="text-2xl font-bold mb-4 text-cyan-300">Visión</h3>
-              <p className="text-gray-300 leading-relaxed">
-                Convertirse en una de las marcas de robótica más reconocidas de Latinoamérica, impulsando nuevos competidores, proyectos y desarrolladores mediante robots, placas y comunidad.
-              </p>
-            </div>
+        <section className="mos" aria-label="Robots en competencia">
+          <Clip src="/fotos/equipo/pista.mp4" poster="/fotos/equipo/pista.webp" titulo="carrera de dos seguidores de línea" />
+          <img src="/fotos/equipo/robots.webp" alt="Minisumos y un seguidor de línea de XpriT sobre un dohyo" loading="lazy" />
+          <img src="/fotos/marlboro/1.webp" alt="Marlboro, minisumo con dos cuchillas verticales levantadas" loading="lazy" />
+        </section>
+        <section className="mos mos-4" aria-label="Más robots del equipo">
+          <img src="/fotos/equipo/trofeos.webp" alt="Cuatro robots delante de sus trofeos de la Competencia Nacional de Robótica en Paraná" loading="lazy" />
+          <img src="/fotos/equipo/minisumo-alas.webp" alt="Minisumo con dos alas metálicas desplegadas" loading="lazy" />
+          <img src="/fotos/equipo/microsumo.webp" alt="Microsumo sostenido en la palma de una mano" loading="lazy" />
+          <img src="/fotos/equipo/minisumo-verde.webp" alt="Minisumo negro con un dibujo verde en la tapa" loading="lazy" />
+          <img src="/fotos/equipo/futbol.webp" alt="Dos robots negros impresos en 3D junto a una pelota" loading="lazy" />
+        </section>
+        <section className="eq-tray" id="trayectoria">
+          <div className="w sec">
+            <h2>Trayectoria</h2>
+            <ol>
+              {TRAYECTORIA.map((t) => (
+                <li key={t.anio}>
+                  <ul>{t.resultados.map((r) => <li key={r.titulo} className={r.oro ? 'oro' : ''}><strong>{r.titulo}</strong><span>{r.lugar}</span></li>)}</ul>
+                  <h3>{t.anio}</h3>
+                </li>
+              ))}
+            </ol>
+            <p className="eq-ref"><i />Campeones</p>
           </div>
-
-          {/* Logros */}
-          <section className="mb-16">
-            <h2 className="text-3xl font-bold mb-8 text-cyan-300">Logros principales</h2>
-            <div className="grid md:grid-cols-4 gap-4 mb-8">
-              {logros.map((l, i) => (
-                <div key={i} className="p-6 bg-gray-800 border border-gray-700 rounded-lg text-center">
-                  <div className="text-4xl font-bold text-cyan-400 mb-2">{l.num}</div>
-                  <p className="text-gray-300 text-sm">{l.desc}</p>
-                </div>
-              ))}
-            </div>
-            <div className="bg-gray-800 p-8 border border-gray-700 rounded-lg">
-              <ul className="space-y-3 text-gray-300">
-                <li>✅ + de 100 podios en competiciones de robótica (Minisumo, Velocistas, Sumo, Laberinto, VSSS, etc.)</li>
-                <li>✅ Campeón Nacional WRO 2023</li>
-                <li>✅ Campeón Nacional WRO 2025</li>
-                <li>✅ 3.er puesto en Minisumo Pro 2023 a nivel nacional (Argentina)</li>
-                <li>✅ Campeón Sumo RC Robotic People Fest 2020</li>
-                <li>✅ Participación en torneos internacionales (Robotic People Fest en Colombia, RoboChallenge en Rumania)</li>
-                <li>✅ Desarrollo continuo de robots y hardware propio optimizado para competencia</li>
-              </ul>
-            </div>
-          </section>
-
-          {/* Robots */}
-          <section className="mb-16">
-            <h2 className="text-3xl font-bold mb-6 text-cyan-300">Robots desarrollados</h2>
-            <div className="bg-gray-800 p-8 border border-gray-700 rounded-lg">
-              <div className="grid md:grid-cols-3 gap-4">
-                {robots.map((robot, i) => (
-                  <div key={i} className="p-3 bg-gray-700/50 rounded text-center text-gray-300">
-                    {robot}
-                  </div>
-                ))}
-              </div>
-            </div>
-          </section>
-
-          {/* Hardware */}
-          <section className="mb-16">
-            <h2 className="text-3xl font-bold mb-6 text-cyan-300">Hardware diseñado por XpriT</h2>
-            <div className="space-y-4">
-              {placas.map((placa, i) => (
-                <div key={i} className="p-6 bg-gray-800 border border-gray-700 rounded-lg hover:border-cyan-500 transition-colors">
-                  <h4 className="text-xl font-semibold text-cyan-300 mb-2">{placa.nombre}</h4>
-                  <p className="text-gray-400">{placa.desc}</p>
-                </div>
-              ))}
-            </div>
-            <p className="text-gray-400 text-sm mt-4">
-              Todas las placas están pensadas para categorías como Minisumo, Velocistas, Futboleros, VSSS y sumos autónomos.
-            </p>
-          </section>
-
-          {/* Equipo */}
-          <section className="mb-16">
-            <h2 className="text-3xl font-bold mb-6 text-cyan-300">Equipo</h2>
-            <div className="grid md:grid-cols-2 gap-6">
-              {team.map((member, i) => (
-                <div key={i} className="p-6 bg-gray-800 border border-gray-700 rounded-lg hover:border-cyan-500 transition-colors">
-                  <div className="w-12 h-12 bg-gradient-to-br from-cyan-500 to-blue-500 rounded-lg mb-4"></div>
-                  <h3 className="text-lg font-semibold text-cyan-300 mb-1">{member.name}</h3>
-                  <p className="text-gray-400 text-sm mb-2">{member.role}</p>
-                  <p className="text-gray-500 text-xs">{member.area}</p>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* Ubicación */}
-          <section className="mb-16 p-8 bg-gray-800 border border-gray-700 rounded-lg">
-            <h2 className="text-2xl font-bold mb-4 text-cyan-300">Ubicación</h2>
-            <p className="text-gray-300 mb-4">
-              <strong>Misiones, Argentina</strong>
-            </p>
-            <p className="text-gray-400 text-sm mb-6">
-              XpriT Robotics opera de forma independiente como marca/autoequipo, sin estar asociado formalmente a ninguna institución educativa o empresa. Esto nos permite mantener libertad de desarrollo y enfoque en la excelencia técnica.
-            </p>
-            <Link href="/contacto" className="inline-block px-6 py-3 bg-cyan-500 text-black rounded-lg font-semibold hover:bg-cyan-400 transition-colors">
-              Contacta con nosotros
-            </Link>
-          </section>
-
-          {/* Qué hacemos */}
-          <section className="mb-12">
-            <h2 className="text-3xl font-bold mb-6 text-cyan-300">Qué hacemos</h2>
-            <div className="grid md:grid-cols-2 gap-4">
-              <div className="p-4 bg-gray-800 border border-gray-700 rounded">
-                <p className="text-cyan-300 font-semibold mb-2">Desarrollo de robots autónomos</p>
-                <p className="text-gray-400 text-sm">Para competencias de alto rendimiento</p>
-              </div>
-              <div className="p-4 bg-gray-800 border border-gray-700 rounded">
-                <p className="text-cyan-300 font-semibold mb-2">Fabricación de placas electrónicas</p>
-                <p className="text-gray-400 text-sm">Para robótica competitiva</p>
-              </div>
-              <div className="p-4 bg-gray-800 border border-gray-700 rounded">
-                <p className="text-cyan-300 font-semibold mb-2">Investigación y experimentación</p>
-                <p className="text-gray-400 text-sm">IA, visión y sensores avanzados</p>
-              </div>
-              <div className="p-4 bg-gray-800 border border-gray-700 rounded">
-                <p className="text-cyan-300 font-semibold mb-2">Difusión y formación</p>
-                <p className="text-gray-400 text-sm">A nivel local y online</p>
-              </div>
-            </div>
-          </section>
-
-          {/* CTA */}
-          <section className="text-center p-8 bg-gradient-to-r from-cyan-900/30 to-blue-900/30 rounded-lg">
-            <h3 className="text-2xl font-bold mb-4">¿Quieres unirte al equipo?</h3>
-            <p className="text-gray-300 mb-6">Buscamos personas apasionadas por la robótica y la innovación.</p>
-            <Link href="/contacto" className="inline-block px-6 py-3 bg-cyan-500 text-black rounded-lg font-semibold hover:bg-cyan-400 transition-colors">
-              Contacta con nosotros
-            </Link>
-          </section>
-        </div>
+        </section>
+        <section className="w sec">
+          <div className="eq-cab"><h2>Los robots</h2><Link className="boton dos" href="/robots">Ver los {total}</Link></div>
+          <div className="robs">{robots.map((r) => <TarjetaRobot key={r.slug} r={r} />)}</div>
+        </section>
+        <section className="eq-sum"><div className="w"><h2>¿Querés sumarte?</h2><p>Escribinos y contanos qué te gustaría construir.</p><Link className="boton dos" href="/contacto">Contacto</Link></div></section>
       </main>
     </>
   )
 }
 
+Equipo.getLayout = (page: ReactElement) => <Sitio>{page}</Sitio>

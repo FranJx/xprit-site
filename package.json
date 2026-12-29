@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev -p 3000",
+    "local": "node scripts/local.mjs",
     "build": "node scripts/build.js",
     "export": "next export",
     "migrate": "node scripts/migrate.js",
@@ -11,7 +12,7 @@
     "lint": "next lint"
   },
   "dependencies": {
-    "@fontsource-variable/saira": "^6.0.1",
+    "@fontsource-variable/archivo": "^6.0.1",
     "@prisma/client": "^5.22.0",
     "@types/three": "^0.186.0",
     "cloudinary": "^2.8.0",
@@ -33,6 +34,8 @@
     "three": "^0.186.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@electric-sql/pglite-socket": "^0.3.5",
     "@tailwindcss/postcss": "latest",
     "@types/formidable": "^3.4.6",
     "@types/jsonwebtoken": "^9.0.10",

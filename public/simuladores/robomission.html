@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WRO RoboMission | XpriT</title>
+<meta name="description" content="Simulador web de WRO RoboMission: mesa de 2362x1143 mm, robot LEGO SPIKE o EV3 con física de motores regulados, ruedas con agarre, giróscopo con deriva, sensores de color, ultrasonido y tacto, pinza y brazo elevador. Se programa en JavaScript con una API igual a Pybricks (DriveBase, Motor, ColorSensor, multitask, await), con puntaje automático, cronómetro de 2 minutos, misión original de reciclaje con sorteo, campo de práctica de seguidor de línea, editor de objetos y tapete propio. Incluye un enlace al simulador de Future Engineers.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#0e0e0e,#f1f1f1);--mute:light-dark(#666,#9a9a9a);--rule:light-dark(#dcdcdc,#2b2b2b);--soft:light-dark(#f3f3f3,#181818);--field:light-dark(#d9d9d9,#1d1d1d);--red:#e4002b}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Archivo,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;padding:10px 16px;border-top:6px solid var(--ink);border-bottom:1px solid var(--rule)}
+h1{font-size:clamp(20px,2.6vw,30px);line-height:1.05;margin:0 auto 0 0;font-stretch:112%;font-weight:800;letter-spacing:-.01em}
+h1 b{color:var(--red)}
+h1 a{color:inherit;text-decoration:none;font-size:.55em;font-weight:600;margin-left:10px;border-bottom:2px solid var(--red)}
+button,select{font:inherit;font-size:15px;min-height:40px;padding:0 14px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:0;cursor:pointer}
+button:hover{background:var(--soft)}
+button.on,button.pri{background:var(--ink);color:var(--bg)}
+button.red{background:var(--red);border-color:var(--red);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 430px;min-height:0}
+.stage{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--rule)}
+.view{position:relative;flex:1;min-height:340px;background:var(--field)}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#cv.edit{cursor:move}
+#msg{position:absolute;left:12px;top:12px;max-width:calc(100% - 260px);background:var(--ink);color:var(--bg);padding:8px 12px;font-weight:600;display:none}
+#msg.err{background:var(--red);color:#fff}
+#board{position:absolute;right:12px;top:12px;background:var(--ink);color:var(--bg);padding:6px 14px;display:flex;gap:18px;align-items:baseline;font-variant-numeric:tabular-nums}
+#board span{font-size:12px;opacity:.75;display:block}
+#board b{font-size:28px;line-height:1;font-stretch:112%;font-weight:800}
+#hud{position:absolute;right:12px;bottom:12px;font-size:13px;color:var(--mute);background:color-mix(in srgb,var(--bg) 80%,transparent);padding:4px 8px}
+#disp{position:absolute;left:12px;bottom:12px;font:600 14px ui-monospace,Consolas,monospace;background:#111;color:#ffcf4a;padding:4px 10px;display:none}
+.tele{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1.5fr) minmax(0,.95fr);border-top:1px solid var(--rule);height:200px}
+.tele>div{padding:10px 12px;border-right:1px solid var(--rule);display:flex;flex-direction:column;min-height:0}
+.tele>div:last-child{border-right:0}
+.tele h3{margin:0 0 6px;font-size:13px;font-weight:600;color:var(--mute)}
+#sens{flex:1;overflow:auto;font-size:13px;font-variant-numeric:tabular-nums}
+#sens div{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:6px;align-items:center;min-height:22px}
+#sens i{display:inline-block;width:12px;height:12px;border:1px solid var(--rule);vertical-align:-2px;margin-right:4px}
+#chart{flex:1;width:100%;min-height:0}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;align-content:start}
+.stats div{display:flex;flex-direction:column}
+.stats span{font-size:12px;color:var(--mute)}
+.stats b{font-size:20px;line-height:1.1;font-stretch:112%;font-weight:800;font-variant-numeric:tabular-nums}
+aside{display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;border-bottom:1.5px solid var(--ink)}
+.tabs button{flex:1;border:0;padding:0 4px;min-height:44px;font-weight:600}
+.tabs button.on{background:var(--ink);color:var(--bg)}
+.pane{flex:1;overflow:auto;padding:14px 16px 24px;display:none}
+.pane.on{display:block}
+.prm{display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:2px 10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--rule)}
+.prm label{font-weight:600;font-size:14px}
+.prm .num{display:flex;align-items:center;gap:4px;justify-content:flex-end}
+.prm .num input{width:72px;font:inherit;font-size:16px;padding:4px 6px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
+.prm em{font-style:normal;font-size:12px;color:var(--mute);width:34px}
+.prm input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--red);height:26px;margin:0}
+.info{background:var(--soft);padding:10px 12px;margin:14px 0;font-size:14px}
+.info b{font-variant-numeric:tabular-nums}
+.warn{color:var(--red);font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.row button{min-height:44px}
+.note{font-size:13px;color:var(--mute);margin:6px 0 12px}
+h2{font-size:18px;font-stretch:112%;font-weight:800;margin:18px 0 6px}
+h2:first-child{margin-top:0}
+#code{width:100%;height:420px;font:13px/1.5 ui-monospace,Consolas,"Cascadia Mono",monospace;padding:10px;border:1.5px solid var(--ink);background:var(--soft);color:var(--ink);resize:vertical;tab-size:2;white-space:pre;overflow:auto}
+#out{font:12px/1.45 ui-monospace,Consolas,monospace;background:var(--soft);padding:8px 10px;height:150px;overflow:auto;white-space:pre-wrap;margin-top:8px}
+#out .e{color:var(--red)}#out .w{color:#b26b00}
+details{margin-top:12px}summary{cursor:pointer;font-weight:600;min-height:32px}
+label.chk{display:flex;gap:8px;align-items:center;min-height:44px;font-weight:600}
+label.chk input{width:20px;height:20px;accent-color:var(--red)}
+table.t{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+table.t th,table.t td{text-align:left;padding:5px 4px;border-bottom:1px solid var(--rule);vertical-align:top}
+table.t th{font-size:12px;color:var(--mute);font-weight:600}
+td.ok{color:#0a8f4a;font-weight:700}td.bad{color:var(--red);font-weight:700}
+.ports select,.ports input{font:inherit;font-size:14px;padding:3px 4px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);min-height:34px;width:100%}
+.ports .xy{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:4px}
+.ports .xy label{font-size:11px;color:var(--mute)}
+.models{display:grid;grid-template-columns:1fr;gap:6px}
+.models button{text-align:left;padding:8px 12px;min-height:52px;line-height:1.25}
+.models button small{display:block;font-size:12px;color:var(--mute);font-weight:400}
+.models button.on small{color:inherit;opacity:.8}
+.api{font-size:14px;line-height:1.55}
+.api code{font:13px ui-monospace,Consolas,monospace;background:var(--soft);padding:1px 4px}
+.api h3{font-size:15px;margin:16px 0 4px}
+.api p{margin:4px 0 8px}
+.objbtns button{min-height:38px;padding:0 10px;font-size:14px}
+.sw{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px}
+@media(max-width:960px){html,body{height:auto}main{flex:none;grid-template-columns:minmax(0,1fr)}.stage{border-right:0}.view{min-height:52vh}aside{border-top:1.5px solid var(--ink)}.pane{overflow:visible}.tele{grid-template-columns:minmax(0,1fr) minmax(0,1fr);height:auto}.tele>div{height:180px}.tele>div:last-child{grid-column:1/-1;height:auto;border-top:1px solid var(--rule)}.stats{grid-template-columns:repeat(3,1fr)}#msg{max-width:calc(100% - 24px);top:70px}}
+@media(max-width:520px){.tele{grid-template-columns:minmax(0,1fr)}.tele>div{border-right:0;border-bottom:1px solid var(--rule)}.stats{grid-template-columns:1fr 1fr}header{padding:8px 12px}}
+</style>
+<link rel="stylesheet" href="/simuladores/xprit.css">
+</head>
+<body>
+<header>
+  <h1>Laboratorio de robótica <b>·</b> WRO RoboMission <a href="fe.html">Future Engineers →</a></h1>
+  <button id="run" class="red">Iniciar</button>
+  <button id="reset">Reiniciar intento</button>
+  <button id="shuffle" title="Sortea de nuevo los objetos, como en la competencia">Sortear</button>
+  <select id="speed" aria-label="Velocidad de simulación"><option value=".25">×0.25</option><option value="1" selected>×1 tiempo real</option><option value="3">×3</option><option value="10">×10</option></select>
+  <button id="edit" title="Mover objetos y el robot con el mouse">Editar campo</button>
+  <button id="fit">Encuadrar</button>
+</header>
+<main>
+  <section class="stage">
+    <div class="view"><canvas id="cv" aria-label="Mesa de WRO con el robot"></canvas><div id="msg"></div>
+      <div id="board"><div><span>Puntos</span><b id="bp">0</b></div><div><span>Tiempo</span><b id="bt">0:00.0</b></div></div>
+      <div id="disp"></div><div id="hud">Arrastrá para mover · rueda para zoom</div></div>
+    <div class="tele">
+      <div><h3>Puertos</h3><div id="sens"></div></div>
+      <div><h3 id="charth">Gráfico (plot) · últimos 10 s</h3><canvas id="chart"></canvas></div>
+      <div class="stats">
+        <div><span>Velocidad</span><b id="sv">0</b></div>
+        <div><span>Rumbo (giróscopo)</span><b id="sh">0°</b></div>
+        <div><span>Distancia recorrida</span><b id="sd">0</b></div>
+        <div><span>Estado</span><b id="ss" style="font-size:16px">Listo</b></div>
+      </div>
+    </div>
+  </section>
+  <aside>
+    <nav class="tabs">
+      <button data-t="robot" class="on">Robot</button>
+      <button data-t="ports">Puertos</button>
+      <button data-t="code">Código</button>
+      <button data-t="api">API</button>
+      <button data-t="field">Campo</button>
+    </nav>
+    <div class="pane on" id="p-robot">
+      <h2>Modelo</h2>
+      <p class="note">Elegí un robot armado y después cambiá lo que quieras. Cambiar algo reinicia el intento.</p>
+      <div class="models" id="models"></div>
+      <h2>Chasis y ruedas</h2>
+      <div class="prm"><label for="motor">Motores de las ruedas (A izquierda, B derecha)</label><select id="motor" style="grid-column:1/-1"></select></div>
+      <div id="g-robot"></div>
+      <h2>Imperfecciones reales</h2>
+      <p class="note">Lo que hace que un robot de verdad no repita exactamente: ruedas distintas, giróscopo que se corre, ruido.</p>
+      <div id="g-real"></div>
+      <div class="info" id="derived"></div>
+    </div>
+    <div class="pane" id="p-ports">
+      <h2>Puertos del hub</h2>
+      <p class="note">A y B son las ruedas. En C, D, E y F conectás accesorios y sensores, como en un SPIKE Prime. Posición en mm desde el centro del eje de ruedas: x hacia adelante, y hacia la izquierda.</p>
+      <div class="ports" id="ports"></div>
+      <details><summary>Cómo se simula cada cosa</summary><div class="note" style="line-height:1.6">
+        <b>Motores:</b> como los de LEGO, tienen encoder y un control propio de posición y velocidad. El par baja con la velocidad (modelo de motor DC), así que si empujan algo pesado se frenan y pueden quedar trabados (<code>stalled()</code>).<br>
+        <b>Ruedas:</b> tienen agarre limitado (μ y peso sobre las ruedas). Si acelerás muy fuerte patinan y el encoder cuenta de más.<br>
+        <b>Giróscopo:</b> integra la velocidad de giro con ruido y una deriva que se sortea en cada intento.<br>
+        <b>Color mirando abajo:</b> promedia el tapete en un círculo que crece con la altura del sensor. A 8–16 mm lee mejor; más alto, el contraste baja. La reflexión va de ~5 (negro) a ~98 (blanco).<br>
+        <b>Color mirando adelante:</b> ve el objeto que tiene a menos de 4 cm (por ejemplo, el bloque dentro de la pinza).<br>
+        <b>Ultrasonido:</b> cono de ±12°, de 40 a 2000 mm, se actualiza cada 30 ms. Ve paredes y objetos.<br>
+        <b>Tacto:</b> se aprieta cuando la punta toca un objeto o una pared.<br>
+        <b>Pinza:</b> ángulo 0 = abierta (90 mm entre las garras), + cierra. Si hay un bloque entre las garras, se traba al apretarlo y queda agarrado.<br>
+        <b>Brazo elevador:</b> 0 = abajo, 90 = arriba. Con el brazo arriba, el bloque agarrado pasa por encima de los otros objetos.
+      </div></details>
+    </div>
+    <div class="pane" id="p-code">
+      <h2>Programa</h2>
+      <div class="row"><select id="ex" aria-label="Ejemplos" style="flex:1"></select><button id="exload">Cargar ejemplo</button></div>
+      <p class="note" id="exnote"></p>
+      <textarea id="code" spellcheck="false" aria-label="Código del robot"></textarea>
+      <div class="row"><button id="runcode" class="red">Reiniciar y ejecutar</button><button id="clearout">Limpiar consola</button></div>
+      <div id="out" aria-live="polite"></div>
+    </div>
+    <div class="pane api" id="p-api"></div>
+    <div class="pane" id="p-field">
+      <h2>Campo</h2>
+      <div class="row"><select id="field" aria-label="Campo" style="flex:1"></select></div>
+      <div id="imgrow" class="row" style="display:none"><label class="note" style="margin:0">Imagen del tapete (se estira a 2362 × 1143 mm): <input type="file" id="img" accept="image/*"></label></div>
+      <div class="info" id="mission"></div>
+      <label class="chk"><input type="checkbox" id="limit" checked> Límite de 2 minutos</label>
+      <h2>Puntaje</h2>
+      <div id="score"></div>
+      <h2>Intentos</h2>
+      <div id="atts" class="note">Todavía no hay intentos.</div>
+      <h2>Objetos</h2>
+      <p class="note">Con <b>Editar campo</b> activado arrastrás objetos y el robot. Lo que acomodes queda como posición de largada.</p>
+      <div class="row objbtns" id="addobj"></div>
+      <div class="row objbtns"><button id="rotsel">Girar 15°</button><button id="delsel">Borrar el elegido</button><button id="rotrob">Girar robot 90°</button><button id="fieldreset">Volver al campo original</button></div>
+    </div>
+  </aside>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const MW=2362,MH=1143,DT=.001,G=9.81,LIMIT=120;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const gauss=()=>{let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+/* ---------- motores, robots, puertos ---------- */
+const MOTORS={
+ spikeL:{name:'SPIKE grande',w0:1100,tst:.25},
+ spikeM:{name:'SPIKE mediano',w0:1150,tst:.18},
+ ev3L:{name:'EV3 grande',w0:1050,tst:.40},
+ ev3M:{name:'EV3 mediano',w0:1560,tst:.13}};
+const DEFS=[
+ ['robot','len','Largo del chasis (sin accesorios)',80,260,1,'mm',160],
+ ['robot','back','Del eje de ruedas a la cola',10,160,1,'mm',60],
+ ['robot','wid','Ancho del chasis (entre ruedas)',50,220,1,'mm',96],
+ ['robot','wd','Diámetro de rueda',30,100,.1,'mm',56],
+ ['robot','track','Distancia entre ruedas (centro a centro)',60,250,1,'mm',112],
+ ['robot','mass','Masa total',300,2500,10,'g',850],
+ ['robot','mu','Agarre de las ruedas (μ)',.3,1.5,.05,'',.9],
+ ['robot','wfrac','Peso sobre las ruedas (el resto, en la bolita)',50,100,1,'%',80],
+ ['real','mism','Diferencia de diámetro entre ruedas',-3,3,.1,'%',.4],
+ ['real','gdrift','Deriva del giróscopo (máxima)',0,1,.01,'°/s',.02],
+ ['real','snoise','Ruido de los sensores',0,5,.1,'%',1]];
+const DEFAULT={};DEFS.forEach(d=>DEFAULT[d[1]]=d[7]);DEFAULT.motor='spikeL';
+const DEV={none:'— nada —',pinza:'Pinza (motor)',brazo:'Brazo elevador (motor)',color_d:'Sensor de color · mirando abajo',color_f:'Sensor de color · mirando adelante',us:'Ultrasonido (distancia)',tacto:'Sensor de fuerza / tacto'};
+const PRESETS={
+ base:{name:'Base de práctica',desc:'SPIKE · 2 sensores de color abajo · ultrasonido · tacto',P:{},ports:{C:{t:'us',x:88,y:0},D:{t:'tacto',x:96,y:0},E:{t:'color_d',x:70,y:30,h:10},F:{t:'color_d',x:70,y:-30,h:10}}},
+ comp:{name:'Competición con pinza',desc:'SPIKE · pinza · color adelante · 2 color abajo',P:{},ports:{C:{t:'pinza',m:'spikeM'},D:{t:'color_f',x:95,y:0},E:{t:'color_d',x:60,y:25,h:10},F:{t:'color_d',x:60,y:-25,h:10}}},
+ brazo:{name:'Pinza con brazo elevador',desc:'SPIKE · pinza · brazo · color abajo · ultrasonido',P:{len:165,mass:950},ports:{C:{t:'pinza',m:'spikeM'},D:{t:'brazo',m:'spikeM'},E:{t:'color_d',x:60,y:0,h:10},F:{t:'us',x:20,y:40}}},
+ ev3:{name:'EV3 clásico',desc:'motores EV3 · ruedas 62,4 mm · 2 color · ultrasonido · tacto',P:{wd:62.4,track:122,mass:1150,len:180,back:70,wid:100},motor:'ev3L',ports:{C:{t:'us',x:100,y:0},D:{t:'tacto',x:108,y:0},E:{t:'color_d',x:80,y:32,h:12},F:{t:'color_d',x:80,y:-32,h:12}}}};
+const JAW_L=70,JAW_T=8;   // largo y grosor de las garras
+
+/* ---------- campos ---------- */
+const BR=[700,1100,1500,1900];
+const ZCOL={RED:[220,40,40],GREEN:[30,160,70],BLUE:[30,90,200],YELLOW:[245,210,30]};
+const ZORDER=['RED','GREEN','BLUE','YELLOW'];
+const FIELDS={
+ reciclaje:{name:'Misión: Centro de reciclaje',start:[150,571,0],
+  desc:'Cuatro bloques de colores esperan en los lugares de carga (abajo). Llevá cada uno a la zona de su color (arriba). Los colores se sortean en cada intento. Las dos barreras grises no se tienen que mover. Al final, el robot tiene que quedar dentro del área de inicio.',
+  objs:sd=>{const r=mulberry(sd),c=[...ZORDER];for(let i=c.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[c[i],c[j]]=[c[j],c[i]]}
+   return[...BR.map((x,i)=>({kind:'block',color:c[i],x,y:140,a:0})),{kind:'barrier',x:900,y:330,a:0},{kind:'barrier',x:1700,y:810,a:0}]}},
+ linea:{name:'Práctica: seguidor de línea',start:[1100,200,0],desc:'Una vuelta con curvas, una onda en el medio y dos líneas que cruzan: para afinar el PID y contar cruces. Sin puntaje.',objs:()=>[]},
+ vacio:{name:'Campo vacío',start:[300,571,0],desc:'Mesa blanca con bordes: para probar giros, rectas, giróscopo y ultrasonido. Agregá los objetos que quieras.',objs:()=>[]},
+ imagen:{name:'Tapete propio (imagen)',start:[200,571,0],desc:'Cargá la foto o el PDF exportado como imagen de tu tapete (por ejemplo, el de la temporada). El sensor de color lee los colores de la imagen. Sin puntaje automático.',objs:()=>[]}};
+let userImg=null;
+const mat=document.createElement('canvas');mat.width=MW;mat.height=MH;
+const mg=mat.getContext('2d',{willReadFrequently:true});let matData=null;
+function fr(x,y,w,h,c){mg.fillStyle=c;mg.fillRect(x,MH-y-h,w,h)}
+const rgb=a=>`rgb(${a[0]},${a[1]},${a[2]})`;
+function paintField(){
+ mg.fillStyle='#fafafa';mg.fillRect(0,0,MW,MH);
+ const k=fieldKey;
+ if(k==='reciclaje'){
+  mg.strokeStyle='#1e9e4a';mg.lineWidth=10;mg.strokeRect(35,MH-716,290,290);
+  mg.fillStyle='#1e9e4a';mg.font='700 34px Archivo,sans-serif';mg.textAlign='center';mg.fillText('INICIO',180,MH-440);
+  fr(330,561,1870,20,'#141414');
+  BR.forEach((x,i)=>{fr(x-10,230,20,720,'#141414');fr(x-100,960,200,150,rgb(ZCOL[ZORDER[i]]));fr(x-45,95,90,90,'#aaaaaa');
+   mg.fillStyle='#777';mg.font='600 22px Archivo,sans-serif';mg.fillText('carga '+(i+1),x,MH-60)});
+ }else if(k==='linea'){
+  mg.strokeStyle='#141414';mg.lineWidth=20;mg.beginPath();mg.roundRect(300,MH-943,1762,743,250);mg.stroke();
+  fr(790,120,20,903,'#141414');fr(1590,120,20,903,'#141414');
+  mg.beginPath();for(let x=300;x<=2062;x+=4){const y=571+180*Math.sin(2*Math.PI*(x-300)/881);x===300?mg.moveTo(x,MH-y):mg.lineTo(x,MH-y)}mg.stroke();
+ }else if(k==='vacio'){
+  mg.strokeStyle='#efefef';mg.lineWidth=2;for(let x=100;x<MW;x+=100){mg.beginPath();mg.moveTo(x,0);mg.lineTo(x,MH);mg.stroke()}for(let y=100;y<MH;y+=100){mg.beginPath();mg.moveTo(0,MH-y);mg.lineTo(MW,MH-y);mg.stroke()}
+ }else if(k==='imagen'){
+  if(userImg)mg.drawImage(userImg,0,0,MW,MH);
+  else{mg.fillStyle='#999';mg.font='600 48px Archivo,sans-serif';mg.textAlign='center';mg.fillText('Cargá una imagen del tapete en la pestaña Campo',MW/2,MH/2)}
+ }
+ matData=mg.getImageData(0,0,MW,MH).data;
+}
+function matRGB(x,y){if(x<0||y<0||x>=MW||y>=MH)return[40,40,40];const i=((MH-1-(y|0))*MW+(x|0))*4;return[matData[i],matData[i+1],matData[i+2]]}
+
+/* ---------- estado ---------- */
+let P={...DEFAULT},ports=JSON.parse(JSON.stringify(PRESETS.comp.ports)),presetKey='comp',fieldKey='reciclaje',seed=1,objsInit=null,startPose=null;
+let S={},objs=[],running=false,simSpeed=1,GEN=0,waits=[],apiCalls=0,prog=null,attempts=[],plots=new Map(),trail=[],DB=null,MT={},warned=new Set(),editMode=false,sel=null,ended=false;
+class Abort extends Error{}
+const ROBOT_MASS=()=>P.mass/1000;
+const front=()=>P.len-P.back;
+const portOf=t=>Object.keys(ports).find(p=>ports[p].t===t);
+function mkMotor(port,kind,mt){return{port,kind,mt,sense:port==='A'?-1:1,pos:0,vel:0,dir:1,off:0,mode:'coast',ref:0,vref:0,duty:0,lim:1,t0:0,prof:null,pstart:0,then:'hold',done:true,cmd:0,stT:0,stalled:false,dutyCW:0,blockStart:-1}}
+function placeAll(){
+ const st=startPose||FIELDS[fieldKey].start;
+ S={x:st[0],y:st[1],th:st[2],u:0,r:0,wL:0,wR:0,slipL:false,slipR:false,t:0,gH:0,gBias:(Math.random()*2-1)*P.gdrift,dist:0,still:0,held:null,led:null,disp:'',usT:-1,usV:2000,crashPts:0};
+ MT={A:mkMotor('A','drive',P.motor),B:mkMotor('B','drive',P.motor)};
+ for(const p of['C','D','E','F']){const c=ports[p];if(c&&(c.t==='pinza'||c.t==='brazo'))MT[p]=mkMotor(p,c.t,c.m||'spikeM')}
+ if(!objsInit)objsInit=FIELDS[fieldKey].objs(seed);
+ objs=objsInit.map((o,i)=>({...o,id:i,w:o.kind==='barrier'?40:50,m:o.kind==='barrier'?.15:.05,x0:o.x,y0:o.y,a0:o.a,held:false,lifted:false}));
+ DB=null;trail=[];plots.clear();ended=false;S.disp='';
+}
+
+/* ---------- geometría del robot ---------- */
+function toW(px,py){const c=Math.cos(S.th),s=Math.sin(S.th);return[S.x+c*px-s*py,S.y+s*px+c*py]}
+function toR(wx,wy){const c=Math.cos(S.th),s=Math.sin(S.th),dx=wx-S.x,dy=wy-S.y;return[c*dx+s*dy,-s*dx+c*dy]}
+function rectR(x0,y0,x1,y1){return[toW(x0,y0),toW(x1,y0),toW(x1,y1),toW(x0,y1)]}
+const pinzaAng=()=>{const p=portOf('pinza');return p?MT[p].pos:null};
+const brazoAng=()=>{const p=portOf('brazo');return p?MT[p].pos:0};
+const gapOf=a=>90-a;
+function robotParts(withJaws=true){
+ const f=front(),w=P.wid/2,h=P.track/2;
+ const parts=[rectR(-P.back,-w,f,w),rectR(-P.wd/2,h-8,P.wd/2,h+8),rectR(-P.wd/2,-h-8,P.wd/2,-h+8)];
+ const pa=pinzaAng();
+ if(pa!=null&&withJaws&&brazoAng()<30){const g=gapOf(pa)/2;parts.push(rectR(f,g,f+JAW_L,g+JAW_T),rectR(f,-g-JAW_T,f+JAW_L,-g))}
+ return parts}
+function objPoly(o){const c=Math.cos(o.a),s=Math.sin(o.a),h=o.w/2;return[[o.x+c*h-s*h,o.y+s*h+c*h],[o.x-c*h-s*h,o.y-s*h+c*h],[o.x-c*h+s*h,o.y-s*h-c*h],[o.x+c*h+s*h,o.y+s*h-c*h]]}
+function sat(A,B){let best=1e9,nx=0,ny=0;
+ for(const Q of[A,B])for(let i=0;i<Q.length;i++){const p=Q[i],q=Q[(i+1)%Q.length];let ax=q[1]-p[1],ay=p[0]-q[0];const l=Math.hypot(ax,ay)||1;ax/=l;ay/=l;
+  let a0=1e9,a1=-1e9,b0=1e9,b1=-1e9;for(const v of A){const d=v[0]*ax+v[1]*ay;if(d<a0)a0=d;if(d>a1)a1=d}for(const v of B){const d=v[0]*ax+v[1]*ay;if(d<b0)b0=d;if(d>b1)b1=d}
+  const o=Math.min(a1,b1)-Math.max(a0,b0);if(o<=0)return null;if(o<best){best=o;nx=ax;ny=ay}}
+ const ca=cen(A),cb=cen(B);if((cb[0]-ca[0])*nx+(cb[1]-ca[1])*ny<0){nx=-nx;ny=-ny}return{d:best,nx,ny}}
+function cen(A){let x=0,y=0;for(const v of A){x+=v[0];y+=v[1]}return[x/A.length,y/A.length]}
+function inPoly(A,x,y){let s=0;for(let i=0;i<A.length;i++){const p=A[i],q=A[(i+1)%A.length];const c=(q[0]-p[0])*(y-p[1])-(q[1]-p[1])*(x-p[0]);if(c!==0){if(s===0)s=Math.sign(c);else if(Math.sign(c)!==s)return false}}return true}
+function rayOBB(ox,oy,dx,dy,o){const c=Math.cos(o.a),s=Math.sin(o.a),rx=ox-o.x,ry=oy-o.y,px=c*rx+s*ry,py=-s*rx+c*ry,vx=c*dx+s*dy,vy=-s*dx+c*dy,h=o.w/2;
+ let t0=-1e9,t1=1e9;for(const[p,v]of[[px,vx],[py,vy]]){if(Math.abs(v)<1e-9){if(p<-h||p>h)return Infinity}else{let a=(-h-p)/v,b=(h-p)/v;if(a>b)[a,b]=[b,a];t0=Math.max(t0,a);t1=Math.min(t1,b)}}
+ return t1>=Math.max(0,t0)?Math.max(0,t0):Infinity}
+function rayWall(ox,oy,dx,dy){let t=Infinity;if(dx>0)t=Math.min(t,(MW-ox)/dx);if(dx<0)t=Math.min(t,-ox/dx);if(dy>0)t=Math.min(t,(MH-oy)/dy);if(dy<0)t=Math.min(t,-oy/dy);return t}
+
+/* ---------- sensores ---------- */
+const SPOT=[[0,0],[.7,0],[-.7,0],[0,.7],[0,-.7],[.5,.5],[-.5,.5],[.5,-.5],[-.5,-.5],[1,0],[-1,0],[0,1],[0,-1]];
+function hsvOf(r,g,b){const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let h=0;if(d>0){if(mx===r)h=((g-b)/d)%6;else if(mx===g)h=(b-r)/d+2;else h=(r-g)/d+4;h*=60;if(h<0)h+=360}return{h:Math.round(h),s:Math.round(mx?d/mx*100:0),v:Math.round(mx)}}
+function readColor(cfg){ // {r,g,b en 0-100, refl}
+ const ns=()=>gauss()*P.snoise*.6;
+ if(cfg.t==='color_f'){
+  const[ox,oy]=toW(cfg.x,cfg.y),dx=Math.cos(S.th),dy=Math.sin(S.th);let best=Infinity,ob=null;
+  for(const o of objs){if(o.lifted)continue;const t=rayOBB(ox,oy,dx,dy,o);if(t<best){best=t;ob=o}}
+  if(ob&&best<40){const f=1-best/50,c=ob.kind==='barrier'?[70,70,70]:ZCOL[ob.color];const r=clamp(c[0]/2.55*f+ns(),0,100),g=clamp(c[1]/2.55*f+ns(),0,100),b=clamp(c[2]/2.55*f+ns(),0,100);return{r,g,b,refl:clamp((.2126*r+.7152*g+.0722*b)*.95+ns(),0,100)}}
+  const w=rayWall(ox,oy,dx,dy)<30?8:0;return{r:clamp(1+w+ns(),0,100),g:clamp(1+w+ns(),0,100),b:clamp(1+w+ns(),0,100),refl:clamp(1+w+ns(),0,100)}}
+ const h=cfg.h||10,rad=2+.35*h,f=clamp(1.15-Math.abs(h-12)/28,.35,1.1),[wx,wy]=toW(cfg.x,cfg.y);
+ let R=0,Gc=0,B=0;for(const[a,b]of SPOT){const c=matRGB(wx+a*rad,wy+b*rad);R+=c[0];Gc+=c[1];B+=c[2]}
+ R/=SPOT.length*2.55;Gc/=SPOT.length*2.55;B/=SPOT.length*2.55;
+ const r=clamp(R*f+ns(),0,100),g=clamp(Gc*f+ns(),0,100),b=clamp(B*f+ns(),0,100);
+ return{r,g,b,refl:clamp(3+(.2126*R+.7152*Gc+.0722*B)*f*.95+ns(),0,100)}}
+function classify(c){const v=hsvOf(c.r,c.g,c.b);if(v.v<18)return'BLACK';if(v.s<28)return v.v>70?'WHITE':v.v<32?'BLACK':'NONE';
+ const h=v.h;if(h<22||h>=330)return'RED';if(h>=32&&h<75)return'YELLOW';if(h>=85&&h<175)return'GREEN';if(h>=180&&h<265)return'BLUE';return'NONE'}
+function readUS(cfg){
+ if(S.usT>=0&&S.t-S.usT<.03)return S.usV;S.usT=S.t;
+ const[ox,oy]=toW(cfg.x,cfg.y);let best=Infinity;
+ for(const da of[-12,-6,0,6,12]){const a=S.th+da*Math.PI/180,dx=Math.cos(a),dy=Math.sin(a);let t=rayWall(ox,oy,dx,dy);for(const o of objs){if(o.lifted&&o.held)continue;t=Math.min(t,rayOBB(ox,oy,dx,dy,o))}best=Math.min(best,t/Math.cos(da*Math.PI/180*.5))}
+ S.usV=best>2000?2000:Math.round(clamp(best*(1+gauss()*P.snoise/300),40,2000));return S.usV}
+function readTouch(cfg){const[x,y]=toW(cfg.x+6,cfg.y);if(x<0||y<0||x>MW||y>MH)return true;return objs.some(o=>!o.held&&inPoly(objPoly(o),x,y))}
+
+/* ---------- control de motores (como el de los motores LEGO) ---------- */
+const KPM=.018,KDM=.0009,MACC=2000;
+function trap(D,vmax,acc,v0=0,vend=0){const s=Math.sign(D)||1;D=Math.abs(D);vmax=Math.max(1e-6,Math.abs(vmax));v0=Math.min(Math.abs(v0),vmax);vend=Math.min(Math.abs(vend),vmax);
+ let vp=Math.min(vmax,Math.sqrt(Math.max(0,(2*acc*D+v0*v0+vend*vend)/2)));if(vp<v0)vp=v0;if(vend>vp)vend=vp;
+ const d1=(vp*vp-v0*v0)/(2*acc),d3=(vp*vp-vend*vend)/(2*acc),d2=Math.max(0,D-d1-d3),t1=(vp-v0)/acc,t2=vp>0?d2/vp:0,t3=(vp-vend)/acc,T=t1+t2+t3,Dend=d1+d2+d3;
+ return{T,D:s*Dend,vend:s*vend,at(t){if(t<=0)return[0,s*v0];if(t<t1)return[s*(v0*t+acc*t*t/2),s*(v0+acc*t)];if(t<t1+t2){const u=t-t1;return[s*(d1+vp*u),s*vp]}if(t<T){const u=t-t1-t2;return[s*(d1+d2+vp*u-acc*u*u/2),s*(vp-acc*u)]}return[s*Dend,s*vend]}}}
+const uPos=m=>m.dir*m.pos-m.off,uVel=m=>m.dir*m.vel;
+const maxDeg=m=>MOTORS[m.mt].w0*.95;
+function applyThen(m,then){m.lim=1;if(then==='brake')m.mode='brake';else if(then==='coast')m.mode='coast';else if(then==='none'){m.mode='run'}else{m.mode='track';m.vref=0}}
+function motorCtl(m){
+ const w0=MOTORS[m.mt].w0,up=uPos(m),uv=uVel(m);let d=0,tl=false,e=0;
+ if(m.mode==='dc')d=m.duty;
+ else if(m.mode==='run'){m.ref+=m.vref*DT;tl=true}
+ else if(m.mode==='track')tl=true;
+ else if(m.mode==='prof'){const t=S.t-m.t0,[p,v]=m.prof.at(t);m.ref=m.pstart+p;m.vref=v;tl=true;
+  if(t>=m.prof.T&&(m.then==='none'||Math.abs(m.ref-up)<4||t>m.prof.T+.4||m.stalled)){m.done=true;m.ref=m.pstart+m.prof.D;m.vref=m.then==='none'?m.prof.vend:0;applyThen(m,m.then)}}
+ if(tl){e=m.ref-up;if(Math.abs(e)>90&&m.mode!=='prof'){m.ref=up+90*Math.sign(e);e=90*Math.sign(e)}d=m.vref/w0+KPM*e+KDM*(m.vref-uv);d=clamp(d,-m.lim,m.lim)
+  if(Math.abs(e)>10&&Math.abs(uv)<30){m.stT+=DT;if(m.stT>.12)m.stalled=true}else if(Math.abs(uv)>60){m.stT=0;m.stalled=false}}
+ else{m.stT=0;if(Math.abs(uv)>60)m.stalled=false}
+ m.dutyCW=m.dir*d}
+
+/* ---------- DriveBase ---------- */
+function dbMeas(db){const k=360/(Math.PI*db.wd),tl=(uPos(db.L)-db.offL)/k,tr=(uPos(db.R)-db.offR)/k,h=db.axle/2;
+ return{d:(tl+tr)/2,aw:(tl-tr)/(2*h)*180/Math.PI,v:(uVel(db.L)+uVel(db.R))/2/k,w:(uVel(db.L)-uVel(db.R))/k/(2*h)*180/Math.PI}}
+const gyroA=db=>S.gH-db.g0;
+function dbAngle(db,ms){return db.gyro?gyroA(db):ms.aw}
+function dbStep(){const db=DB;if(!db||db.mode==='idle')return;
+ const ms=dbMeas(db),t=S.t-db.t0;let d,v,a,w;
+ if(db.mode==='move'){let pd=0,pv=0,pa=0,pw=0;
+  if(db.pa){[pa,pw]=db.pa.at(t)}
+  if(db.kind==='curve'){const k=Math.abs(db.radius)*Math.PI/180*Math.sign(db.radius);pd=Math.abs(pa)*k;pv=Math.abs(pw)*k}else if(db.pd){[pd,pv]=db.pd.at(t)}
+  d=db.d0+pd;v=pv;a=db.a0+pa;w=pw;
+  if(t>=db.T){const k=360/(Math.PI*db.wd);const okE=Math.abs(db.L.ref-uPos(db.L))<6&&Math.abs(db.R.ref-uPos(db.R))<6&&Math.abs(uVel(db.L))<40&&Math.abs(uVel(db.R))<40;
+   if(db.then==='none'||okE||t>db.T+1){db.done=true;db.dr=d;db.ar=a;
+    if(db.then==='hold')db.mode='hold';
+    else if(db.then==='none'){db.mode='drive';db.vs=db.vc=v;db.ws=db.wc=w}
+    else{db.mode='idle';db.L.mode=db.R.mode=db.then==='brake'?'brake':'coast';return}}}
+ }else if(db.mode==='drive'){
+  const sv=db.s[1]*DT,sw=db.s[3]*DT;db.vc+=clamp(db.vs-db.vc,-sv,sv);db.wc+=clamp(db.ws-db.wc,-sw,sw);
+  db.dr+=db.vc*DT;db.ar+=db.wc*DT;if(Math.abs(db.dr-ms.d)>40)db.dr=ms.d+40*Math.sign(db.dr-ms.d);
+  d=db.dr;v=db.vc;a=db.ar;w=db.wc;
+ }else{d=db.dr;a=db.ar;v=0;w=0}
+ const corr=db.gyro?ms.aw-gyroA(db):0,k=360/(Math.PI*db.wd),h=db.axle/2,ar=(a+corr)*Math.PI/180,wr=w*Math.PI/180;
+ for(const[m,tr,vr,off]of[[db.L,d+ar*h,v+wr*h,db.offL],[db.R,d-ar*h,v-wr*h,db.offR]]){if(m.mode!=='track'){m.mode='track'}m.ref=off+tr*k;m.vref=vr*k}}
+
+/* ---------- física ---------- */
+function driveDyn(){
+ const m=ROBOT_MASS(),h=P.track/2000,R0=P.wd/2000,RL=R0*(1+P.mism/200),RR=R0*(1-P.mism/200);
+ const mt=MOTORS[P.motor],w0=mt.w0*Math.PI/180,tst=mt.tst,J=.02*tst/w0,k=J/(R0*R0);
+ const I=m*((P.len/1000)**2+(P.wid/1000+.03)**2)/12,N=m*G*P.wfrac/200,Fmax=P.mu*N;
+ const ML=MT.A,MR=MT.B;
+ const torque=(mo,wf)=>{const wcw=mo.sense*wf;let T;if(mo.mode==='coast')T=-.03*tst*Math.tanh(wcw*3);else T=tst*(clamp(mo.dutyCW,-1,1)-wcw/w0);return mo.sense*T};
+ const TL=torque(ML,S.wL),TR=torque(MR,S.wR);
+ const Sg=(TL/RL+TR/RR)/(1+2*k/m),Dg=(TR/RR-TL/RL)/(1+2*k*h*h/I);
+ let FL=(Sg-Dg)/2,FR=(Sg+Dg)/2;
+ const vL=S.u-S.r*h,vR=S.u+S.r*h;
+ const slip=(side,F,w,R,v)=>{const key='slip'+side,sv=w*R-v;if(S[key]){if(Math.abs(sv)<.004&&Math.abs(F)<=Fmax){S[key]=false;return F}return Fmax*Math.sign(sv||F)}if(Math.abs(F)>Fmax){S[key]=true;return Fmax*Math.sign(F)}return F};
+ FL=slip('L',FL,S.wL,RL,vL);FR=slip('R',FR,S.wR,RR,vR);
+ const roll=.025*m*G;let Fx=FL+FR,Mz=(FR-FL)*h;
+ if(Math.abs(S.u)>.002)Fx-=roll*Math.sign(S.u);else if(Math.abs(Fx)<roll){Fx=0;S.u=0}
+ const scrub=.012*m*G*h;if(Math.abs(S.r)>.01)Mz-=scrub*Math.sign(S.r);else if(Math.abs(Mz)<scrub){Mz=0;S.r=0}
+ S.u+=Fx/m*DT;S.r+=Mz/I*DT;S.th+=S.r*DT;
+ const dx=S.u*Math.cos(S.th)*DT*1000,dy=S.u*Math.sin(S.th)*DT*1000;S.x+=dx;S.y+=dy;S.dist+=Math.abs(S.u)*DT*1000;
+ const nvL=S.u-S.r*h,nvR=S.u+S.r*h;
+ S.wL=S.slipL?S.wL+(TL-FL*RL)/J*DT:nvL/RL;S.wR=S.slipR?S.wR+(TR-FR*RR)/J*DT:nvR/RR;
+ for(const[mo,w]of[[ML,S.wL],[MR,S.wR]]){mo.vel=mo.sense*w*180/Math.PI;mo.pos+=mo.vel*DT}}
+function attachDyn(){
+ const pp=portOf('pinza'),bp=portOf('brazo'),f=front();
+ for(const p of[pp,bp]){if(!p)continue;const mo=MT[p],mt=MOTORS[mo.mt];
+  const target=mo.mode==='coast'?mo.vel*.9:mt.w0*clamp(mo.dutyCW,-1,1);mo.vel+=(target-mo.vel)*DT/.025;mo.pos+=mo.vel*DT;
+  let lo=p===pp?-20:0,hi=90;
+  if(p===pp){const pa=mo.pos;
+   if(S.held){hi=90-S.held.w;if(pa<hi-4){S.held.held=false;S.held.lifted=false;S.held=null}}
+   else if(brazoAng()<20){for(const o of objs){if(o.held)continue;const[rx,ry]=toR(o.x,o.y);if(rx>f+2&&rx<f+JAW_L&&Math.abs(ry)<gapOf(pa)/2+2&&gapOf(pa)<=o.w+1){hi=90-o.w;S.held=o;o.held=true;o.rx=Math.max(rx,f+o.w/2+1);o.ra=0;break}}}}
+  if(mo.pos>hi){mo.pos=hi;if(mo.vel>0)mo.vel=0}if(mo.pos<lo){mo.pos=lo;if(mo.vel<0)mo.vel=0}}
+ if(S.held){const o=S.held,[x,y]=toW(o.rx,0);o.x=x;o.y=y;o.a=S.th;o.lifted=bp?brazoAng()>45:false}}
+function collide(){
+ const mR=ROBOT_MASS();
+ const parts=robotParts();if(S.held)parts.push(objPoly(S.held));
+ // robot contra las paredes
+ let px=0,py=0;for(const A of parts)for(const v of A){if(v[0]<0)px=Math.max(px,-v[0]);if(v[0]>MW)px=Math.min(px,MW-v[0]);if(v[1]<0)py=Math.max(py,-v[1]);if(v[1]>MH)py=Math.min(py,MH-v[1])}
+ if(px||py)pushRobot(px,py,1);
+ // robot contra objetos
+ const f=front(),pa=pinzaAng();
+ for(const o of objs){if(o.held)continue;const op=objPoly(o);const near=Math.hypot(o.x-S.x,o.y-S.y)<P.len+JAW_L+80;if(!near)continue;
+  let inside=false;if(pa!=null){const[rx,ry]=toR(o.x,o.y);inside=rx>f&&rx<f+JAW_L+o.w/2&&Math.abs(ry)<gapOf(pa)/2}
+  for(let i=0;i<parts.length;i++){const isJaw=i===3||i===4;if(isJaw&&inside)continue;if(S.held&&S.held.lifted&&i===parts.length-1)continue;
+   const c=sat(parts[i],op);if(!c)continue;const rr=o.m/(o.m+mR),ro=1-rr;
+   o.x+=c.nx*c.d*ro;o.y+=c.ny*c.d*ro;
+   let cp=null,bd=-1e9;for(const v of parts[i]){const d=v[0]*c.nx+v[1]*c.ny;if(d>bd&&inPoly(op,v[0],v[1])){bd=d;cp=v}}
+   if(cp){const rx=cp[0]-o.x,ry=cp[1]-o.y;o.a+=clamp((rx*c.ny-ry*c.nx)*c.d*ro/(o.w*o.w/6)*.6,-.02,.02)}
+   pushRobot(-c.nx*c.d*rr,-c.ny*c.d*rr,rr)}}
+ // objetos entre sí y contra las paredes
+ for(let i=0;i<objs.length;i++){const a=objs[i];if(a.held)continue;
+  for(let j=i+1;j<objs.length;j++){const b=objs[j];if(b.held||Math.hypot(a.x-b.x,a.y-b.y)>a.w+b.w)continue;const c=sat(objPoly(a),objPoly(b));if(!c)continue;const ra=b.m/(a.m+b.m);a.x-=c.nx*c.d*ra;a.y-=c.ny*c.d*ra;b.x+=c.nx*c.d*(1-ra);b.y+=c.ny*c.d*(1-ra)}
+  for(const v of objPoly(a)){if(v[0]<0)a.x-=v[0];if(v[0]>MW)a.x-=v[0]-MW;if(v[1]<0)a.y-=v[1];if(v[1]>MH)a.y-=v[1]-MH}}
+ if(S.held&&!S.held.lifted){const hp=objPoly(S.held);for(const o of objs){if(o.held||Math.hypot(o.x-S.held.x,o.y-S.held.y)>o.w+S.held.w)continue;const c=sat(hp,objPoly(o));if(c){o.x+=c.nx*c.d;o.y+=c.ny*c.d}}}}
+function pushRobot(px,py,share){S.x+=px;S.y+=py;const l=Math.hypot(px,py);if(!l)return;const nx=px/l,ny=py/l,vn=S.u*(Math.cos(S.th)*nx+Math.sin(S.th)*ny);if(vn<0){S.u-=vn*(Math.cos(S.th)*nx+Math.sin(S.th)*ny)*Math.min(1,share*1.2);const h=P.track/2000,R0=P.wd/2000;if(!S.slipL)S.wL=(S.u-S.r*h)/R0;if(!S.slipR)S.wR=(S.u+S.r*h)/R0}}
+function physics(){
+ dbStep();for(const p in MT)motorCtl(MT[p]);
+ driveDyn();attachDyn();collide();
+ S.gH+=(-S.r*180/Math.PI+S.gBias+gauss()*.15)*DT;
+ S.t+=DT;apiCalls=0;
+ if(Math.round(S.t*1000)%20===0){trail.push([S.x,S.y]);if(trail.length>3000)trail.shift()}}
+
+/* ---------- programa: await, multitarea y tiempo de simulación ---------- */
+function waitUntil(pred,gen){return new Promise(res=>waits.push({pred,res,gen}))}
+function stepAll(){physics();let any=false;const ready=[];
+ for(let i=0;i<waits.length;i++){const w=waits[i];let ok=false;try{ok=w.gen!==GEN||w.pred()}catch{ok=true}if(ok){ready.push(w);waits.splice(i--,1)}}
+ for(const w of ready){if(w.gen===GEN){w.res();any=true}}
+ endCheck();return any}
+const mc=new MessageChannel();let mcRes=null;mc.port1.onmessage=()=>{const r=mcRes;mcRes=null;r&&r()};
+const macro=()=>new Promise(r=>{mcRes=r;mc.port2.postMessage(0)});
+// el programa está corriendo entre dos esperas (por ejemplo, volviendo de una función propia): hay que dejarlo terminar antes de avanzar el tiempo
+const progBusy=()=>prog&&!prog.done&&prog.gen===GEN&&!waits.some(w=>w.gen===GEN);
+const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
+function errLine(e){const m=String(e&&e.stack||'').match(/<anonymous>:(\d+):(\d+)/);return m?+m[1]-3:null}
+
+function makeApi(gen){
+ const alive=()=>{if(gen!==GEN)throw new Abort();if(++apiCalls>40000)throw new Error('El programa lee sin parar y el tiempo no avanza: dentro del bucle poné await wait(10) (o el await de un movimiento).')};
+ const W=pred=>waitUntil(pred,gen);
+ const Port={A:'A',B:'B',C:'C',D:'D',E:'E',F:'F'};
+ const Direction={CLOCKWISE:1,COUNTERCLOCKWISE:-1};
+ const Stop={COAST:'coast',BRAKE:'brake',HOLD:'hold',NONE:'none',COAST_SMART:'coast'};
+ const mkC=(name)=>Object.freeze({name,toString(){return'Color.'+name}});
+ const Color={};for(const n of['BLACK','WHITE','RED','YELLOW','GREEN','BLUE','NONE','ORANGE','VIOLET','CYAN','MAGENTA','GRAY'])Color[n]=mkC(n);
+ const Axis={X:'x',Y:'y',Z:'z'};
+ const devErr=(port,what)=>new Error(`OSError: en el puerto ${port} no hay ${what} (hay: ${port==='A'||port==='B'?'motor de rueda':DEV[(ports[port]||{}).t||'none']})`);
+ const warnAwait=(key,m)=>{if(m.blockStart===S.t&&!m.done&&!warned.has(key)){warned.add(key);out('⚠ Dos órdenes al mismo '+key+' en el mismo instante: ¿te faltó un await?','w')}};
+ const cancelable=(p,fn)=>{p.cancel=fn;return p};
+ function take(m){if(DB&&DB.mode!=='idle'&&(DB.L===m||DB.R===m)){DB.mode='idle';DB.cmd++}m.cmd++;m.done=true;m.lim=1}
+ class Motor{
+  constructor(port,positive_direction=Direction.CLOCKWISE,gears=null,reset_angle=true){alive();const m=MT[port];if(!m)throw devErr(port,'un motor');m.dir=positive_direction===-1?-1:1;m.off=0;this._m=m;this.control={limits:()=>[maxDeg(m),MACC,100]}}
+  angle(){alive();return Math.round(uPos(this._m))}
+  speed(){alive();return Math.round(uVel(this._m))}
+  reset_angle(a=0){alive();const m=this._m,old=uPos(m);m.off=m.dir*m.pos-a;const dd=uPos(m)-old;m.ref+=dd;m.pstart+=dd}
+  stop(){alive();take(this._m);this._m.mode='coast'}
+  brake(){alive();take(this._m);this._m.mode='brake'}
+  hold(){alive();const m=this._m;take(m);m.mode='track';m.ref=uPos(m);m.vref=0}
+  dc(duty){alive();const m=this._m;take(m);m.mode='dc';m.duty=clamp(duty/100,-1,1)}
+  run(speed){alive();const m=this._m;const keep=m.mode==='run'||m.mode==='track';take(m);if(!keep)m.ref=uPos(m);m.mode='run';m.vref=clamp(speed,-maxDeg(m),maxDeg(m))}
+  _prof(D,speed,then,wait){const m=this._m;warnAwait('motor '+m.port,m);take(m);const cont=m.mode==='track'||m.mode==='run'||m.mode==='prof';
+   m.pstart=cont?m.ref:uPos(m);m.prof=trap(D,clamp(Math.abs(speed),1,maxDeg(m)),MACC,0,then==='none'?Math.abs(speed):0);m.t0=S.t;m.then=then||'hold';m.mode='prof';m.done=false;m.stalled=false;m.stT=0;m.blockStart=S.t;const id=m.cmd;
+   const p=W(()=>m.done||m.cmd!==id);return cancelable(wait===false?Promise.resolve():p,()=>{if(m.cmd===id){take(m);m.mode='coast'}})}
+  run_angle(speed,rotation_angle,then='hold',wait=true){alive();return this._prof(rotation_angle*Math.sign(speed||1),speed,then,wait)}
+  run_target(speed,target_angle,then='hold',wait=true){alive();const m=this._m;const base=(m.mode==='track'||m.mode==='run'||m.mode==='prof')?m.ref:uPos(m);return this._prof(target_angle-base,speed,then,wait)}
+  run_time(speed,time,then='hold',wait=true){alive();const v=clamp(Math.abs(speed),1,maxDeg(this._m));const D=Math.sign(speed)*v*Math.max(0,time/1000-v/MACC);return this._prof(D,speed,then,wait)}
+  run_until_stalled(speed,then='coast',duty_limit=null){alive();const m=this._m;take(m);m.ref=uPos(m);m.mode='run';m.vref=clamp(speed,-maxDeg(m),maxDeg(m));m.lim=duty_limit==null?1:clamp(duty_limit/100,.05,1);m.stalled=false;m.stT=0;m.done=false;const id=m.cmd;
+   return cancelable(W(()=>m.stalled||m.cmd!==id).then(()=>{if(m.cmd===id){m.done=true;m.ref=uPos(m);m.vref=0;applyThen(m,then==='hold'?'hold':then)}return Math.round(uPos(m))}),()=>{if(m.cmd===id){take(m);m.mode='coast'}})}
+  track_target(a){alive();const m=this._m;if(m.mode!=='track')take(m);m.mode='track';m.ref=a;m.vref=0}
+  done(){alive();return this._m.done||this._m.mode==='coast'||this._m.mode==='brake'}
+  stalled(){alive();return this._m.stalled}
+  load(){alive();return Math.round(MOTORS[this._m.mt].tst*1000*Math.abs(this._m.dutyCW-this._m.vel/MOTORS[this._m.mt].w0))}
+ }
+ class DriveBase{
+  constructor(left_motor,right_motor,wheel_diameter,axle_track){alive();if(!(left_motor instanceof Motor)||!(right_motor instanceof Motor))throw new Error('DriveBase necesita dos Motor');
+   DB={L:left_motor._m,R:right_motor._m,wd:+wheel_diameter,axle:+axle_track,s:[250,750,180,720],gyro:false,mode:'idle',cmd:0,done:true,offL:0,offR:0,g0:0,dr:0,ar:0,vc:0,wc:0,vs:0,ws:0,blockStart:-1,t0:0};
+   this._d=DB;this.reset()}
+  settings(straight_speed,straight_acceleration,turn_rate,turn_acceleration){alive();const s=this._d.s;if(straight_speed===undefined)return[...s];
+   const vmax=MOTORS[P.motor].w0*.95*Math.PI*this._d.wd/360;[straight_speed,straight_acceleration,turn_rate,turn_acceleration].forEach((v,i)=>{if(v!=null)s[i]=Math.abs(v)});s[0]=Math.min(s[0],vmax)}
+  use_gyro(on=true){alive();const db=this._d,ms=dbMeas(db);db.gyro=!!on;db.g0=S.gH-dbAngle(db,ms)*(on?1:0);if(on)db.g0=S.gH-ms.aw;if(db.mode==='hold'||db.mode==='drive'){}}
+  reset(distance=0,angle=0){alive();const db=this._d;db.offL=uPos(db.L)-distance*360/(Math.PI*db.wd);db.offR=uPos(db.R)-distance*360/(Math.PI*db.wd);db.g0=S.gH-angle;db.dr=distance;db.ar=angle;if(db.mode!=='idle'){db.mode='idle';db.cmd++}}
+  _start(kind,D,A,radius,then,wait){const db=this._d;if(!db.done&&db.blockStart===S.t&&!warned.has('db')){warned.add('db');out('⚠ Dos movimientos del robot en el mismo instante: ¿te faltó un await?','w')}
+   for(const m of[db.L,db.R]){m.cmd++;m.lim=1}
+   const ms=dbMeas(db),fromRef=db.mode==='hold'||db.mode==='drive'||db.mode==='move';
+   db.d0=fromRef?db.dr:ms.d;db.a0=fromRef?db.ar:dbAngle(db,ms);
+   if(db.mode==='move'&&!db.done){/* sigue desde donde iba la referencia */const t=S.t-db.t0;let pd=0,pa=0;if(db.pa)pa=db.pa.at(t)[0];if(db.kind==='curve')pd=Math.abs(pa)*Math.abs(db.radius)*Math.PI/180*Math.sign(db.radius);else if(db.pd)pd=db.pd.at(t)[0];db.d0+=pd;db.a0+=pa}
+   const v0=db.mode==='drive'?db.vc:0,w0=db.mode==='drive'?db.wc:0,s=db.s,none=then==='none';
+   db.kind=kind;db.pd=db.pa=null;
+   if(kind==='straight'){db.pd=trap(D,s[0],s[1],Math.sign(D)===Math.sign(v0)?v0:0,none?s[0]:0);db.T=db.pd.T}
+   else if(kind==='turn'){db.pa=trap(A,s[2],s[3],Math.sign(A)===Math.sign(w0)?w0:0,none?s[2]:0);db.T=db.pa.T}
+   else{const r=Math.abs(radius)||1,wl=Math.min(s[2],s[0]/r*180/Math.PI),al=Math.min(s[3],s[1]/r*180/Math.PI);db.radius=radius;db.pa=trap(A,wl,al,0,none?wl:0);db.T=db.pa.T}
+   db.t0=S.t;db.mode='move';db.done=false;db.then=then||'hold';db.blockStart=S.t;const id=++db.cmd;
+   const p=W(()=>db.done||db.cmd!==id);return cancelable(wait===false?Promise.resolve():p,()=>{if(db.cmd===id){db.mode='idle';db.cmd++;db.L.mode=db.R.mode='coast'}})}
+  straight(distance,then='hold',wait=true){alive();return this._start('straight',+distance,0,0,then,wait)}
+  turn(angle,then='hold',wait=true){alive();return this._start('turn',0,+angle,0,then,wait)}
+  curve(radius,angle,then='hold',wait=true){alive();return this._start('curve',0,+angle,+radius,then,wait)}
+  drive(speed,turn_rate){alive();const db=this._d;if(db.mode!=='drive'){const ms=dbMeas(db);for(const m of[db.L,db.R]){m.cmd++;m.lim=1}
+    if(db.mode!=='hold'){db.dr=ms.d;db.ar=dbAngle(db,ms)}db.vc=db.mode==='hold'?0:ms.v;db.wc=db.mode==='hold'?0:ms.w;db.mode='drive';db.cmd++;db.done=true}
+   const vmax=MOTORS[P.motor].w0*.95*Math.PI*db.wd/360;db.vs=clamp(+speed||0,-vmax,vmax);db.ws=+turn_rate||0}
+  stop(){alive();const db=this._d;db.mode='idle';db.cmd++;db.done=true;db.L.mode=db.R.mode='coast'}
+  brake(){alive();const db=this._d;db.mode='idle';db.cmd++;db.done=true;db.L.mode=db.R.mode='brake'}
+  distance(){alive();return Math.round(dbMeas(this._d).d)}
+  angle(){alive();return Math.round(dbAngle(this._d,dbMeas(this._d))*10)/10}
+  state(){alive();const ms=dbMeas(this._d);return[Math.round(ms.d),Math.round(ms.v),Math.round(dbAngle(this._d,ms)*10)/10,Math.round(ms.w)]}
+  done(){alive();return this._d.done}
+  stalled(){alive();return this._d.L.stalled||this._d.R.stalled}
+ }
+ const sensorPort=(port,types,what)=>{const c=ports[port];if(!c||!types.includes(c.t))throw devErr(port,what);return c};
+ class ColorSensor{
+  constructor(port){alive();this._c=sensorPort(port,['color_d','color_f'],'un sensor de color');this.lights={on(){},off(){}}}
+  reflection(){alive();return Math.round(readColor(this._c).refl)}
+  ambient(){alive();return Math.round(2+Math.random()*2)}
+  rgb(){alive();const c=readColor(this._c);return[Math.round(c.r),Math.round(c.g),Math.round(c.b)]}
+  hsv(surface=true){alive();const c=readColor(this._c),h=hsvOf(c.r,c.g,c.b);return{h:h.h,s:h.s,v:h.v,toString(){return`Color(h=${h.h}, s=${h.s}, v=${h.v})`}}}
+  color(surface=true){alive();return Color[classify(readColor(this._c))]}
+  detectable_colors(){alive();return[Color.RED,Color.YELLOW,Color.GREEN,Color.BLUE,Color.WHITE,Color.BLACK,Color.NONE]}
+ }
+ class UltrasonicSensor{constructor(port){alive();this._c=sensorPort(port,['us'],'un sensor de distancia');this.lights={on(){},off(){}}}
+  distance(){alive();return readUS(this._c)}presence(){alive();return false}}
+ class ForceSensor{constructor(port){alive();this._c=sensorPort(port,['tacto'],'un sensor de fuerza')}
+  pressed(force=3){alive();return readTouch(this._c)}touched(){alive();return readTouch(this._c)}force(){alive();return readTouch(this._c)?5:0}distance(){alive();return readTouch(this._c)?0:8}}
+ const TouchSensor=ForceSensor;
+ let beepCtx=null;
+ class PrimeHub{constructor(){alive();
+   this.imu={heading:()=>{alive();return Math.round((S.gH+gauss()*.05)*100)/100},reset_heading:a=>{alive();const db=DB;const old=S.gH;S.gH=a;if(db)db.g0+=a-old},angular_velocity:(axis)=>{alive();return Math.round((-S.r*180/Math.PI+S.gBias+gauss()*.3)*10)/10},tilt:()=>[0,0],ready:()=>true,stationary:()=>Math.abs(S.u)<.002&&Math.abs(S.r)<.01,acceleration:()=>[0,0,-9810]};
+   this.light={on:c=>{alive();S.led=c?c.name:null},off:()=>{alive();S.led=null},blink:(c)=>{alive();S.led=c?c.name:null}};
+   this.display={text:(t,on,off)=>{alive();S.disp=String(t)},number:n=>{alive();S.disp=String(n)},char:c=>{alive();S.disp=String(c)},off:()=>{alive();S.disp=''},icon:()=>{},pixel:()=>{},orientation:()=>{}};
+   this.speaker={beep:(frequency=500,duration=100)=>{alive();try{if(simSpeed<=1){beepCtx=beepCtx||new AudioContext();const o=beepCtx.createOscillator(),g=beepCtx.createGain();o.frequency.value=frequency;g.gain.value=.05;o.connect(g).connect(beepCtx.destination);o.start();o.stop(beepCtx.currentTime+duration/1000)}}catch{}return wait(duration)},volume:()=>{},play_notes:()=>wait(0)};
+   this.buttons={pressed:()=>{alive();return[]}};this.battery={voltage:()=>8100,current:()=>180};this.system={set_stop_button:()=>{},name:()=>'simulado'}}}
+ class EV3Brick extends PrimeHub{constructor(){super();this.screen={print:(...a)=>{alive();S.disp=a.join(' ')},clear:()=>{S.disp=''},draw_text:(x,y,t)=>{S.disp=String(t)}}}}
+ class StopWatch{constructor(){this._t0=S.t;this._p=null}time(){alive();return Math.round(((this._p??S.t)-this._t0)*1000)}reset(){this._t0=S.t;if(this._p!=null)this._p=S.t}pause(){if(this._p==null)this._p=S.t}resume(){if(this._p!=null){this._t0+=S.t-this._p;this._p=null}}}
+ function wait(time){alive();const t=S.t+Math.max(0,+time||0)/1000;return W(()=>S.t>=t-1e-9)}
+ function print(...a){alive();out(a.map(v=>typeof v==='number'?String(Math.round(v*1000)/1000):String(v)).join(' '))}
+ function plot(name,value){if(value===undefined){value=name;name='valor'}const s=plots.get(name)||[];s.push([S.t,+value]);while(s.length&&S.t-s[0][0]>10)s.shift();plots.set(name,s)}
+ async function multitask(...tasks){alive();let race=false;if(tasks.length&&tasks.at(-1)&&typeof tasks.at(-1)==='object'&&!(tasks.at(-1) instanceof Promise)&&'race' in tasks.at(-1))race=!!tasks.pop().race;
+  const ps=tasks.map(t=>typeof t==='function'?t():t);
+  if(!race)return Promise.all(ps);const r=await Promise.race(ps);for(const p of ps)if(p&&p.cancel)p.cancel();return r}
+ function run_task(p){return p}
+ const M=Math;
+ return{Port,Direction,Stop,Color,Axis,Motor,DriveBase,GyroDriveBase:DriveBase,ColorSensor,UltrasonicSensor,ForceSensor,TouchSensor,PrimeHub,InventorHub:PrimeHub,TechnicHub:PrimeHub,EV3Brick,StopWatch,wait,print,plot,multitask,run_task,
+  RUEDA:P.wd,EJE:P.track,abs:M.abs,min:M.min,max:M.max,round:M.round,sqrt:M.sqrt,sin:M.sin,cos:M.cos,atan2:M.atan2,PI:M.PI,umath:M,
+  get TIEMPO(){return S.t*1000}}}
+
+function startProgram(){
+ GEN++;const gen=GEN;waits=[];apiCalls=0;warned.clear();let fn;
+ try{fn=new AsyncFunction('__api','with(__api){\n'+$('code').value+'\n}')}catch(e){out('Error de sintaxis: '+e.message,'e');showMsg('Error de sintaxis: '+e.message,true);return false}
+ prog={gen,done:false,err:null};
+ let p;try{p=fn(makeApi(gen))}catch(e){p=Promise.reject(e)}
+ p.then(()=>{if(gen!==GEN)return;prog.done=true;out('Programa terminado ('+S.t.toFixed(2)+' s).');stopMotors()},e=>{if(gen!==GEN||e instanceof Abort)return;prog.done=true;prog.err=e;const l=errLine(e);const t=(l?'Línea '+l+': ':'')+(e&&e.message||e);out('Error: '+t,'e');showMsg('Error en el programa: '+t,true);stopMotors()});
+ return true}
+function stopMotors(){if(DB){DB.mode='idle';DB.cmd++}for(const p in MT){MT[p].mode='coast';MT[p].cmd++}}
+
+/* ---------- puntaje ---------- */
+function inRect(x,y,r){return x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3]}
+function robotInStart(){const r=[30,416,330,726];return robotParts().concat(S.held?[objPoly(S.held)]:[]).every(A=>A.every(v=>inRect(v[0],v[1],r)))}
+function scoreNow(final){
+ if(fieldKey!=='reciclaje')return null;
+ const items=[];let pts=0;
+ for(const o of objs.filter(o=>o.kind==='block')){const zi=BR.findIndex((x,i)=>inRect(o.x,o.y,[x-100,960,x+100,1110]));let p=0,txt='no está en una zona';
+  if(zi>=0){const zc=ZORDER[zi];const full=objPoly(o).every(v=>inRect(v[0],v[1],[BR[zi]-100,960,BR[zi]+100,1110]));
+   if(zc===o.color){p=full?20:10;txt=full?'en su zona, completo':'en su zona, en parte'}else txt='en una zona de otro color'}
+  if(o.held&&p)txt+=' (todavía agarrado)';
+  items.push({sw:o.color,label:'Bloque '+NAME[o.color].toLowerCase(),txt,p});pts+=p}
+ const base=pts;
+ objs.filter(o=>o.kind==='barrier').forEach((o,i)=>{const moved=Math.hypot(o.x-o.x0,o.y-o.y0)>10||Math.abs(o.a-o.a0)>.17;const p=!moved&&base>0?5:0;items.push({label:'Barrera '+(i+1),txt:moved?'movida':'sin mover'+(base>0?'':' (cuenta si hay otros puntos)'),p});pts+=p});
+ const inS=robotInStart()&&S.t>0;const ps=inS&&base>0&&(final||ended)?10:0;items.push({label:'Robot en el inicio',txt:inS?(final||ended?'adentro':'adentro (cuenta al terminar)'):'afuera',p:ps});pts+=ps;
+ return{items,pts}}
+const NAME={RED:'Rojo',GREEN:'Verde',BLUE:'Azul',YELLOW:'Amarillo'};
+function endCheck(){
+ if(ended)return;
+ if($('limit').checked&&S.t>=LIMIT){endAttempt('Se terminaron los 2 minutos');return}
+ if(prog&&prog.done){const still=Math.abs(S.u)<.004&&Math.abs(S.r)<.03;S.still=still?S.still+DT:0;if(S.still>.4)endAttempt(prog.err?'El programa tuvo un error':'El robot terminó')}}
+function endAttempt(why){
+ ended=true;running=false;GEN++;waits=[];stopMotors();syncRun();
+ const sc=scoreNow(true);attempts.unshift({n:attempts.length+1,pts:sc?sc.pts:null,t:S.t,why});
+ showMsg(why+' · '+(sc?sc.pts+' puntos · ':'')+fmtT(S.t),!!(prog&&prog.err));renderScore();renderAtts()}
+
+/* ---------- bucle ---------- */
+let lastNow=performance.now(),acc=0,extStep=false;
+async function loop(){
+ for(;;){
+  const now=await new Promise(r=>requestAnimationFrame(r));const el=Math.min(.1,(now-lastNow)/1000);lastNow=now;
+  if(running&&!extStep){acc+=el*simSpeed;const t0=performance.now();
+   while(acc>=DT&&running){let k=0;while(progBusy()&&k++<50)await macro();if(!running)break;const any=stepAll();acc-=DT;if(any)await macro();if(performance.now()-t0>34){acc=0;break}}}
+  draw();ui()}}
+
+/* ---------- dibujo ---------- */
+const cv=$('cv'),ctx=cv.getContext('2d');let cam={x:MW/2,y:MH/2,z:.3},W=0,H=0;
+function resize(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0)}
+function fit(){resize();cam.x=MW/2;cam.y=MH/2;cam.z=Math.min(W/(MW+160),H/(MH+160))}
+const sx=x=>(x-cam.x)*cam.z+W/2,sy=y=>(cam.y-y)*cam.z+H/2;
+function poly(A,fill,stroke){ctx.beginPath();A.forEach((v,i)=>i?ctx.lineTo(sx(v[0]),sy(v[1])):ctx.moveTo(sx(v[0]),sy(v[1])));ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.stroke()}}
+function draw(){
+ if(!W)resize();ctx.clearRect(0,0,W,H);
+ ctx.fillStyle='#3a3a3a';ctx.fillRect(sx(-40),sy(MH+40),(MW+80)*cam.z,(MH+80)*cam.z);
+ ctx.imageSmoothingEnabled=true;ctx.drawImage(mat,sx(0),sy(MH),MW*cam.z,MH*cam.z);
+ if(trail.length>1){ctx.strokeStyle='rgba(228,0,43,.35)';ctx.lineWidth=2;ctx.beginPath();trail.forEach((p,i)=>i?ctx.lineTo(sx(p[0]),sy(p[1])):ctx.moveTo(sx(p[0]),sy(p[1])));ctx.stroke()}
+ // objetos
+ for(const o of objs){const A=objPoly(o);if(o.lifted){ctx.save();ctx.globalAlpha=.25;poly(A.map(v=>[v[0]+8,v[1]-8]),'#000');ctx.restore()}
+  const c=o.kind==='barrier'?'#6b6b6b':rgb(ZCOL[o.color]);poly(A,c,'rgba(0,0,0,.6)');if(o.kind==='barrier'){ctx.strokeStyle='#ddd';ctx.beginPath();ctx.moveTo(sx(A[0][0]),sy(A[0][1]));ctx.lineTo(sx(A[2][0]),sy(A[2][1]));ctx.stroke()}
+  if(editMode&&sel===o){ctx.lineWidth=3;poly(A,null,'#e4002b');ctx.lineWidth=1}}
+ // robot
+ const parts=robotParts(false);ctx.lineWidth=1;
+ poly(parts[0],'rgba(250,250,250,.82)','#111');poly(parts[1],'#1a1a1a');poly(parts[2],'#1a1a1a');
+ const pa=pinzaAng();if(pa!=null){const f=front(),g=gapOf(pa)/2,up=brazoAng()>30;ctx.save();if(up)ctx.globalAlpha=.55;poly(rectR(f,g,f+JAW_L,g+JAW_T),'#8a8a8a','#333');poly(rectR(f,-g-JAW_T,f+JAW_L,-g),'#8a8a8a','#333');poly(rectR(f-4,-g-JAW_T,f,g+JAW_T),'#555');ctx.restore()}
+ const bp=portOf('brazo');if(bp){const f=front(),ba=brazoAng();poly(rectR(f-30,-10,f-30+(ba/90)*26+4,10),'#f0b400','#333')}
+ // hub
+ const hb=rectR(-P.back+12,-28,-P.back+64,28);poly(hb,'#f4d03f','#333');const[hx,hy]=toW(-P.back+38,0);ctx.fillStyle=S.led?(ZCOL[S.led]?rgb(ZCOL[S.led]):S.led==='WHITE'?'#fff':'#999'):'#555';ctx.beginPath();ctx.arc(sx(hx),sy(hy),Math.max(2,7*cam.z),0,7);ctx.fill();
+ // flecha
+ const[ax,ay]=toW(front()-12,0),[bx,by]=toW(-P.back+70,0);ctx.strokeStyle='#e4002b';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(sx(bx),sy(by));ctx.lineTo(sx(ax),sy(ay));ctx.stroke();ctx.lineWidth=1;
+ for(const p of['C','D','E','F']){const c=ports[p];if(!c)continue;
+  if(c.t==='color_d'){const[x,y]=toW(c.x,c.y),rd=readColor(c);ctx.fillStyle=`rgb(${rd.r*2.55|0},${rd.g*2.55|0},${rd.b*2.55|0})`;ctx.strokeStyle='#e4002b';ctx.beginPath();ctx.arc(sx(x),sy(y),Math.max(3,(2+.35*(c.h||10))*cam.z),0,7);ctx.fill();ctx.stroke()}
+  else if(c.t==='color_f'){poly(rectR(c.x-8,c.y-6,c.x,c.y+6),'#e4002b')}
+  else if(c.t==='us'){const[x,y]=toW(c.x,c.y),d=readUS(c);poly(rectR(c.x-10,c.y-16,c.x,c.y+16),'#2b2b2b');const[ex,ey]=toW(c.x+(d<2000?d:300),c.y);ctx.strokeStyle='rgba(30,90,200,.6)';ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(sx(x),sy(y));ctx.lineTo(sx(ex),sy(ey));ctx.stroke();ctx.setLineDash([])}
+  else if(c.t==='tacto'){poly(rectR(c.x-6,c.y-8,c.x+4,c.y+8),readTouch(c)?'#e4002b':'#444')}}
+ if(editMode&&sel==='robot'){ctx.lineWidth=3;poly(parts[0],null,'#e4002b');ctx.lineWidth=1}
+}
+/* ---------- telemetría ---------- */
+function fmtT(t){const m=Math.floor(t/60),s=t-m*60;return m+':'+(s<10?'0':'')+s.toFixed(1)}
+let uiT=0;
+function ui(){
+ const sc=scoreNow(false);$('bp').textContent=sc?sc.pts:'—';$('bt').textContent=fmtT($('limit').checked?Math.max(0,S.t):S.t);
+ $('sv').textContent=Math.round(Math.abs(S.u)*1000)+' mm/s';$('sh').textContent=(Math.round(S.gH*10)/10)+'°';$('sd').textContent=Math.round(S.dist)+' mm';
+ $('ss').textContent=ended?'Terminado':running?(prog&&prog.done?'Programa terminado':'Corriendo'):S.t>0?'Pausado':'Listo';
+ $('disp').style.display=S.disp?'block':'none';$('disp').textContent=S.disp?'hub: '+S.disp:'';
+ const now=performance.now();if(now-uiT<90)return;uiT=now;
+ let h='';
+ for(const p of['A','B','C','D','E','F']){const c=ports[p]||{t:'none'};let name,val='';
+  if(p==='A'||p==='B'){const m=MT[p];name='Rueda '+(p==='A'?'izquierda':'derecha');val=Math.round(m.pos)+'° · '+Math.round(m.vel)+'°/s'+(S['slip'+(p==='A'?'L':'R')]?' · patina':'')}
+  else if(c.t==='pinza'||c.t==='brazo'){const m=MT[p];name=DEV[c.t].split(' (')[0];val=Math.round(m.pos)+'°'+(m.stalled?' · trabado':'')+(c.t==='pinza'&&S.held?' · agarrado':'')}
+  else if(c.t==='color_d'||c.t==='color_f'){const r=readColor(c),cl=classify(r);name='Color '+(c.t==='color_d'?'abajo':'adelante');val=`<i style="background:rgb(${r.r*2.55|0},${r.g*2.55|0},${r.b*2.55|0})"></i>${Math.round(r.refl)} · ${cl}`}
+  else if(c.t==='us'){name='Ultrasonido';val=readUS(c)+' mm'}
+  else if(c.t==='tacto'){name='Tacto';val=readTouch(c)?'apretado':'suelto'}
+  else{name='—'}
+  h+=`<div><b>${p}</b><span>${name}</span><span>${val}</span></div>`}
+ $('sens').innerHTML=h;drawChart();renderScore()}
+const PCOL=['#e4002b','#1e5ac8','#1ea046','#b26b00','#7a3cc8'];
+function drawChart(){const c=$('chart'),r=c.getBoundingClientRect(),d=devicePixelRatio||1;if(!r.width)return;c.width=r.width*d;c.height=r.height*d;const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);const w=r.width,hh=r.height;
+ g.clearRect(0,0,w,hh);g.strokeStyle=getComputedStyle(document.body).getPropertyValue('--rule');g.beginPath();g.moveTo(0,hh/2);g.lineTo(w,hh/2);g.stroke();
+ const series=[...plots.entries()].slice(0,5);if(!series.length){g.fillStyle='#888';g.font='13px Archivo,sans-serif';g.fillText('Usá plot("nombre", valor) en tu código para graficar.',8,18);return}
+ let mx=1;for(const[,s]of series)for(const p of s)mx=Math.max(mx,Math.abs(p[1]));mx=Math.ceil(mx);
+ series.forEach(([n,s],i)=>{g.strokeStyle=PCOL[i];g.lineWidth=1.5;g.beginPath();s.forEach((p,j)=>{const x=w-(S.t-p[0])/10*w,y=hh/2-p[1]/mx*(hh/2-6);j?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();g.fillStyle=PCOL[i];g.font='12px Archivo,sans-serif';g.fillText(n+' '+(s.length?Math.round(s.at(-1)[1]*10)/10:''),6+i*110,14)});
+ g.fillStyle='#888';g.fillText('±'+mx,w-40,14)}
+function renderScore(){const sc=scoreNow(ended);if(!sc){$('score').innerHTML='<p class="note">Este campo no tiene puntaje automático.</p>';return}
+ $('score').innerHTML='<table class="t"><tbody>'+sc.items.map(i=>`<tr><td>${i.sw?`<span class="sw" style="background:${rgb(ZCOL[i.sw])}"></span>`:''}${i.label}</td><td>${i.txt}</td><td class="${i.p?'ok':''}">${i.p}</td></tr>`).join('')+`<tr><td colspan="2"><b>Total</b> (máximo 100)</td><td><b>${sc.pts}</b></td></tr></tbody></table>`}
+function renderAtts(){$('atts').innerHTML=attempts.length?'<table class="t"><thead><tr><th>#</th><th>Puntos</th><th>Tiempo</th><th>Cómo terminó</th></tr></thead><tbody>'+attempts.map(a=>`<tr><td>${a.n}</td><td>${a.pts??'—'}</td><td>${fmtT(a.t)}</td><td>${a.why}</td></tr>`).join('')+'</tbody></table>':'Todavía no hay intentos.'}
+
+/* ---------- consola y mensajes ---------- */
+let outN=0;
+function out(t,cls){const o=$('out'),d=document.createElement('div');if(cls)d.className=cls;d.textContent=(S.t!=null?'['+S.t.toFixed(2)+'] ':'')+t;o.appendChild(d);if(++outN>400){o.firstChild.remove();outN--}o.scrollTop=o.scrollHeight}
+function showMsg(t,err){const m=$('msg');m.textContent=t;m.className=err?'err':'';m.style.display='block'}
+function hideMsg(){$('msg').style.display='none'}
+
+/* ---------- ejemplos ---------- */
+const EX={
+ primeros:{name:'1 · Primeros pasos: un cuadrado',field:'vacio',preset:'base',code:String.raw`// Primeros pasos: un cuadrado de 300 mm
+// En Pybricks (Python) sería igual pero sin "await", "const" ni punto y coma.
+const hub = new PrimeHub();
+const izq = new Motor(Port.A, Direction.COUNTERCLOCKWISE);   // el motor izquierdo va dado vuelta
+const der = new Motor(Port.B);
+// RUEDA y EJE salen de la pestaña Robot. En el robot real poné lo que mediste (ej. 56, 112)
+const robot = new DriveBase(izq, der, RUEDA, EJE);
+
+robot.settings(300, 600, 150, 450);   // velocidad mm/s, aceleración mm/s², giro °/s, aceleración de giro °/s²
+robot.use_gyro(true);                 // corrige el rumbo con el giróscopo del hub
+
+for (let i = 0; i < 4; i++) {
+  hub.light.on(i % 2 ? Color.GREEN : Color.BLUE);
+  await robot.straight(300);          // await = esperar a que termine
+  await robot.turn(90);               // + = a la derecha (horario), como en Pybricks
+}
+print('Rumbo final:', hub.imu.heading(), '° · distancia:', robot.distance(), 'mm');
+`},
+ pid1:{name:'2 · Seguidor de línea PID con 1 sensor',field:'linea',preset:'base',code:String.raw`// Seguidor de BORDE con PID y un solo sensor (puerto E)
+// El sensor busca el borde entre negro (≈5) y blanco (≈98): ahí lee la mitad
+const robot = new DriveBase(new Motor(Port.A, Direction.COUNTERCLOCKWISE), new Motor(Port.B), RUEDA, EJE);
+const linea = new ColorSensor(Port.E);
+
+const OBJETIVO = 50;     // reflexión en el borde
+const KP = 1.5;          // °/s de giro por cada punto de error (más alto: se pasa de la línea)
+const KI = 0.0;
+const KD = 8;            // amortigua: mira cuánto cambió el error desde la vuelta anterior
+const VEL = 220;         // mm/s
+
+let integral = 0, anterior = 0;
+const reloj = new StopWatch();
+while (reloj.time() < 40000) {
+  const error = linea.reflection() - OBJETIVO;   // + = ve blanco: se fue hacia afuera
+  integral = Math.max(-500, Math.min(500, integral + error));
+  const giro = KP * error + KI * integral + KD * (error - anterior);
+  anterior = error;
+  robot.drive(VEL, giro);                        // giro en °/s, + = derecha
+  plot('error', error);
+  plot('giro/10', giro / 10);
+  await wait(10);                                // un ciclo cada 10 ms
+}
+robot.stop();
+`},
+ pid2:{name:'3 · Dos sensores y contar cruces',field:'linea',preset:'base',code:String.raw`// Seguidor con dos sensores (E izquierda, F derecha) que cuenta cruces
+const robot = new DriveBase(new Motor(Port.A, Direction.COUNTERCLOCKWISE), new Motor(Port.B), RUEDA, EJE);
+const izq = new ColorSensor(Port.E), der = new ColorSensor(Port.F);
+const hub = new PrimeHub();
+
+const KP = 1.6, KD = 7, VEL = 260;
+let anterior = 0, cruces = 0, enCruce = false;
+
+while (cruces < 4) {
+  const a = izq.reflection(), b = der.reflection();
+  if (a < 30 && b < 30) {                 // los dos ven negro: es un cruce
+    if (!enCruce) { cruces++; hub.speaker.beep(800, 60); hub.display.number(cruces); print('Cruce', cruces); }
+    enCruce = true;
+    robot.drive(VEL, 0);                  // en el cruce, derecho
+  } else {
+    enCruce = false;
+    const error = a - b;                  // + = la línea quedó del lado derecho
+    robot.drive(VEL, KP * error + KD * (error - anterior));
+    anterior = error;
+    plot('error', error);
+  }
+  await wait(5);
+}
+await robot.straight(60);
+robot.brake();
+`},
+ us:{name:'4 · Ultrasonido: frenar antes de la pared',field:'vacio',preset:'base',code:String.raw`// Avanza hasta 150 mm de la pared, gira y repite. Frena proporcional a la distancia.
+const robot = new DriveBase(new Motor(Port.A, Direction.COUNTERCLOCKWISE), new Motor(Port.B), RUEDA, EJE);
+const ojo = new UltrasonicSensor(Port.C);
+const tacto = new ForceSensor(Port.D);
+robot.use_gyro(true);
+
+for (let vuelta = 0; vuelta < 3; vuelta++) {
+  while (true) {
+    const d = ojo.distance();
+    plot('distancia/10', d / 10);
+    if (d < 150 || tacto.pressed()) break;
+    robot.drive(Math.min(350, (d - 120) * 1.5), 0);   // más cerca, más lento
+    await wait(20);
+  }
+  robot.brake();
+  await robot.turn(-90);                              // a la izquierda
+}
+`},
+ pinza:{name:'5 · Pinza: agarrar un bloque y leer su color',field:'reciclaje',preset:'comp',code:String.raw`// Va hasta el primer lugar de carga, agarra el bloque, lee el color y lo trae
+const hub = new PrimeHub();
+const robot = new DriveBase(new Motor(Port.A, Direction.COUNTERCLOCKWISE), new Motor(Port.B), RUEDA, EJE);
+const pinza = new Motor(Port.C);          // + cierra
+const ojo = new ColorSensor(Port.D);      // mira hacia adelante, entre las garras
+robot.use_gyro(true);
+
+await robot.straight(700 - 150);          // por la línea hasta x = 700
+await robot.turn(90);                     // al sur
+await pinza.run_target(500, 0);           // abierta
+await robot.straight(571 - 140 - 125);    // el bloque queda entre las garras
+const angulo = await pinza.run_until_stalled(400, Stop.HOLD, 60);
+print('La pinza se trabó en', angulo, '° · el bloque es', ojo.color(), '· hsv', ojo.hsv());
+hub.light.on(ojo.color());
+await robot.straight(-306);
+await robot.turn(-90);
+`},
+ multi:{name:'6 · Multitarea: dos cosas a la vez',field:'reciclaje',preset:'brazo',code:String.raw`// multitask() corre varias tareas al mismo tiempo (como en Pybricks)
+const hub = new PrimeHub();
+const robot = new DriveBase(new Motor(Port.A, Direction.COUNTERCLOCKWISE), new Motor(Port.B), RUEDA, EJE);
+const pinza = new Motor(Port.C), brazo = new Motor(Port.D);
+robot.use_gyro(true);
+
+// 1) avanzar mientras se abre la pinza y se baja el brazo
+await multitask(robot.straight(400), pinza.run_target(400, 0), brazo.run_target(300, 0));
+
+// 2) tareas propias: async function
+async function luces() {
+  for (let i = 0; i < 8; i++) { hub.light.on(i % 2 ? Color.RED : Color.GREEN); await wait(200); }
+}
+async function baile() {
+  await robot.turn(180);
+  await robot.turn(-180);
+}
+await multitask(luces(), baile());
+
+// 3) race: termina cuando termina la primera y cancela las otras
+await multitask(robot.straight(1000), wait(1500), { race: true });
+print('cortó a los 1,5 s, recorrió', robot.distance(), 'mm');
+robot.brake();
+`},
+ mision:{name:'7 · Misión completa: Centro de reciclaje',field:'reciclaje',preset:'comp',code:String.raw`// Misión completa: lleva cada bloque a la zona de su color y vuelve al inicio.
+// Robot "Competición con pinza". Usa giróscopo y odometría; podés mejorarlo con seguidor de línea.
+const hub = new PrimeHub();
+const robot = new DriveBase(new Motor(Port.A, Direction.COUNTERCLOCKWISE), new Motor(Port.B), RUEDA, EJE);
+const pinza = new Motor(Port.C);            // + cierra
+const ojo = new ColorSensor(Port.D);        // mira hacia adelante, entre las garras
+
+robot.settings(400, 900, 220, 800);
+robot.use_gyro(true);
+
+const LINEA = 571;                          // y de la línea principal (mm)
+const RAMAS = [700, 1100, 1500, 1900];      // x de los lugares de carga
+const ZONA = new Map([[Color.RED, 700], [Color.GREEN, 1100], [Color.BLUE, 1500], [Color.YELLOW, 1900]]);
+const ADELANTE = 125;                       // del eje de ruedas al centro del bloque agarrado
+let x = 150;                                // x del eje de ruedas: arranca en el inicio
+
+// gira hasta un rumbo absoluto: 0 = este, 90 = sur, 180 = oeste, -90 = norte (+ = horario)
+async function girarA(rumbo) {
+  let d = rumbo - hub.imu.heading();
+  d = ((d % 360) + 540) % 360 - 180;
+  if (Math.abs(d) > 1) await robot.turn(d);
+}
+// por la línea principal hasta otra x
+async function irA(destino) {
+  const d = destino - x;
+  if (Math.abs(d) < 3) return;
+  await girarA(d > 0 ? 0 : 180);
+  await robot.straight(Math.abs(d));
+  x = destino;
+}
+
+for (const rama of RAMAS) {
+  await irA(rama);
+  await girarA(90);                                       // al sur, hacia el bloque
+  await pinza.run_target(600, 0);                         // abierta
+  const bajar = LINEA - (140 + ADELANTE);
+  await robot.straight(bajar);
+  await pinza.run_until_stalled(400, Stop.HOLD, 60);      // cierra hasta apretar el bloque
+  const c = ojo.color();
+  print('Lugar', rama, '→', c);
+  await robot.straight(-bajar);
+  if (!ZONA.has(c)) { await pinza.run_target(600, 0); continue; }   // no lo reconoció: lo deja
+  await irA(ZONA.get(c));
+  await girarA(-90);                                      // al norte, hacia las zonas
+  const subir = (1035 - ADELANTE) - LINEA;
+  await robot.straight(subir);
+  await pinza.run_target(600, 0);                         // suelta
+  await robot.straight(-subir);
+}
+await irA(210);                                           // vuelve al área de inicio
+robot.brake();
+print('Listo:', (new StopWatch()).time() >= 0 ? 'misión terminada' : '');
+`},
+ blanco:{name:'Programa en blanco',field:null,preset:null,code:String.raw`const hub = new PrimeHub();
+const robot = new DriveBase(new Motor(Port.A, Direction.COUNTERCLOCKWISE), new Motor(Port.B), RUEDA, EJE);
+robot.use_gyro(true);
+
+// tu programa acá
+
+`}};
+
+/* ---------- API (ayuda) ---------- */
+$('p-api').innerHTML=`<h2>API · igual que Pybricks</h2>
+<p>El programa es JavaScript, pero los nombres son los de <b>Pybricks</b>, así que pasarlo a Python para el robot real es casi copiar: sacás <code>await</code>, <code>const</code>, <code>new</code>, las llaves y los punto y coma. Todo lo que tarda (movimientos, <code>wait</code>) se espera con <code>await</code>. Sin <code>await</code>, el robot arranca y el programa sigue de largo.</p>
+<p>Unidades: mm, mm/s, grados, °/s, ms. <b>Ángulos + = horario (derecha)</b>, igual que en Pybricks.</p>
+<h3>Hub</h3>
+<p><code>const hub = new PrimeHub()</code> (o <code>EV3Brick</code>)<br>
+<code>hub.imu.heading()</code> rumbo en grados, + horario · <code>hub.imu.reset_heading(0)</code> · <code>hub.imu.angular_velocity()</code><br>
+<code>hub.light.on(Color.RED)</code> · <code>hub.light.off()</code> · <code>hub.display.text('hola')</code> · <code>hub.display.number(3)</code><br>
+<code>await hub.speaker.beep(800, 100)</code></p>
+<h3>Motores</h3>
+<p><code>const m = new Motor(Port.C, Direction.CLOCKWISE)</code><br>
+<code>m.angle()</code> · <code>m.speed()</code> °/s · <code>m.reset_angle(0)</code><br>
+<code>await m.run_angle(500, 90)</code> · <code>await m.run_target(500, 0)</code> · <code>await m.run_time(500, 1000)</code><br>
+<code>m.run(500)</code> sigue girando · <code>m.dc(60)</code> en % · <code>m.stop()</code> suelto · <code>m.brake()</code> · <code>m.hold()</code><br>
+<code>const a = await m.run_until_stalled(300, Stop.HOLD, 50)</code> gira hasta trabarse (devuelve el ángulo) · <code>m.stalled()</code> · <code>m.done()</code> · <code>m.track_target(a)</code><br>
+Los movimientos aceptan <code>then</code>: <code>Stop.HOLD</code> (queda firme), <code>Stop.BRAKE</code>, <code>Stop.COAST</code> (suelto), <code>Stop.NONE</code> (sigue a esa velocidad), y <code>wait</code> (<code>false</code> = no esperar).</p>
+<h3>DriveBase (el robot con dos ruedas)</h3>
+<p><code>const robot = new DriveBase(izq, der, RUEDA, EJE)</code> · RUEDA y EJE son los de la pestaña Robot.<br>
+<code>await robot.straight(300)</code> (negativo = atrás) · <code>await robot.turn(90)</code> · <code>await robot.curve(200, 90)</code> arco de radio 200 mm<br>
+<code>robot.drive(200, 30)</code> velocidad mm/s y giro °/s, sigue hasta otra orden (para seguidores de línea)<br>
+<code>robot.stop()</code> · <code>robot.brake()</code> · <code>robot.distance()</code> · <code>robot.angle()</code> · <code>robot.state()</code> → [distancia, velocidad, ángulo, giro] · <code>robot.reset()</code><br>
+<code>robot.settings(velocidad, aceleración, giro, aceleración_de_giro)</code> · <code>robot.use_gyro(true)</code> usa el giróscopo para el rumbo (como GyroDriveBase)<br>
+<code>await robot.straight(500, Stop.NONE)</code> termina sin frenar, para encadenar movimientos.</p>
+<h3>Sensores</h3>
+<p><code>const s = new ColorSensor(Port.E)</code> · <code>s.reflection()</code> 0–100 · <code>s.color()</code> → <code>Color.BLACK, WHITE, RED, YELLOW, GREEN, BLUE, NONE</code> · <code>s.hsv()</code> → {h, s, v} · <code>s.rgb()</code><br>
+<code>const d = new UltrasonicSensor(Port.C)</code> · <code>d.distance()</code> mm (2000 = nada)<br>
+<code>const t = new ForceSensor(Port.D)</code> · <code>t.pressed()</code> · <code>t.force()</code></p>
+<h3>Tiempo y tareas</h3>
+<p><code>await wait(100)</code> ms · <code>const reloj = new StopWatch()</code> · <code>reloj.time()</code> · <code>reloj.reset()</code><br>
+<code>await multitask(robot.straight(300), pinza.run_target(500, 0))</code> todo a la vez · <code>{race: true}</code> al final para cortar cuando termina la primera<br>
+Tus propias funciones: <code>async function subir() { ... }</code> y se llaman con <code>await subir()</code>.</p>
+<h3>Para depurar</h3>
+<p><code>print('error', e)</code> escribe en la consola · <code>plot('error', e)</code> grafica abajo (hasta 5 series) · <code>TIEMPO</code> ms desde que arrancó.</p>
+<h3>Ojo con los bucles</h3>
+<p>Todo bucle que espera algo tiene que tener un <code>await</code> adentro (por ejemplo <code>await wait(10)</code>); si no, el tiempo no avanza y el simulador te avisa con un error.</p>`;
+
+/* ---------- interfaz ---------- */
+function rowHTML(d){const[g,k,l,mn,mx,st,u]=d;return`<div class="prm"><label for="n-${k}">${l}</label><div class="num"><input id="n-${k}" type="number" min="${mn}" max="${mx}" step="${st}"><em>${u}</em></div><input id="r-${k}" type="range" min="${mn}" max="${mx}" step="${st}" aria-label="${l}"></div>`}
+for(const g of['robot','real'])$('g-'+g).innerHTML=DEFS.filter(d=>d[0]===g).map(rowHTML).join('');
+for(const d of DEFS){const k=d[1];const f=e=>{const v=clamp(+e.target.value,d[3],d[4]);if(isNaN(v))return;P[k]=v;$('r-'+k).value=v;$('n-'+k).value=v;changed()};$('r-'+k).oninput=f;$('n-'+k).onchange=f}
+$('motor').innerHTML=Object.entries(MOTORS).map(([k,m])=>`<option value="${k}">${m.name} · ${Math.round(m.w0/6)} rpm · ${Math.round(m.tst*100)} N·cm</option>`).join('');
+$('motor').onchange=e=>{P.motor=e.target.value;changed()};
+function setUI(){for(const d of DEFS){$('r-'+d[1]).value=P[d[1]];$('n-'+d[1]).value=P[d[1]]}$('motor').value=P.motor;
+ $('models').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.k===presetKey));renderPorts();derived()}
+$('models').innerHTML=Object.entries(PRESETS).map(([k,m])=>`<button data-k="${k}">${m.name}<small>${m.desc}</small></button>`).join('');
+$('models').onclick=e=>{const b=e.target.closest('button');if(b)loadPreset(b.dataset.k)};
+function loadPreset(k){const pr=PRESETS[k];presetKey=k;P={...DEFAULT,...pr.P,motor:pr.motor||'spikeL'};ports=JSON.parse(JSON.stringify(pr.ports));setUI();changed()}
+function renderPorts(){
+ let h='<table class="t"><tbody>';
+ h+=`<tr><td><b>A</b></td><td>Motor de rueda izquierda · ${MOTORS[P.motor].name}</td></tr><tr><td><b>B</b></td><td>Motor de rueda derecha · ${MOTORS[P.motor].name}</td></tr>`;
+ for(const p of['C','D','E','F']){const c=ports[p]||{t:'none'};
+  h+=`<tr><td><b>${p}</b></td><td><select data-p="${p}" data-f="t">${Object.entries(DEV).map(([k,v])=>`<option value="${k}"${k===c.t?' selected':''}>${v}</option>`).join('')}</select>`;
+  if(c.t==='pinza'||c.t==='brazo')h+=`<div class="xy" style="grid-template-columns:1fr"><select data-p="${p}" data-f="m">${Object.entries(MOTORS).map(([k,m])=>`<option value="${k}"${k===(c.m||'spikeM')?' selected':''}>${m.name}</option>`).join('')}</select></div>`;
+  else if(c.t!=='none')h+=`<div class="xy"><label>x adelante<input type="number" data-p="${p}" data-f="x" value="${c.x??60}"></label><label>y izquierda<input type="number" data-p="${p}" data-f="y" value="${c.y??0}"></label>${c.t==='color_d'?`<label>altura<input type="number" data-p="${p}" data-f="h" value="${c.h??10}" min="2" max="40"></label>`:'<span></span>'}</div>`;
+  h+='</td></tr>'}
+ $('ports').innerHTML=h+'</tbody></table>';
+ $('ports').querySelectorAll('[data-p]').forEach(el=>el.onchange=e=>{const p=el.dataset.p,f=el.dataset.f;ports[p]=ports[p]||{t:'none'};
+  if(f==='t'){const t=el.value;if((t==='pinza'||t==='brazo')&&portOf(t)&&portOf(t)!==p){alert('Ya hay '+DEV[t].toLowerCase()+' en el puerto '+portOf(t));renderPorts();return}ports[p]={t,x:t==='us'?90:t==='color_f'?95:t==='tacto'?96:60,y:0,h:10,m:'spikeM'}}
+  else ports[p][f]=f==='m'?el.value:+el.value;
+  renderPorts();changed()})}
+function derived(){const mt=MOTORS[P.motor],vmax=mt.w0*.95*Math.PI*P.wd/360,m=P.mass/1000;
+ const amot=2*mt.tst/(P.wd/2000)/(m+2*(.02*mt.tst/(mt.w0*Math.PI/180))/((P.wd/2000)**2)),agrip=P.mu*G*P.wfrac/100;
+ const L=P.len+(portOf('pinza')?JAW_L:0),Wd=Math.max(P.wid,P.track+16);
+ $('derived').innerHTML=`Velocidad máxima <b>${Math.round(vmax)} mm/s</b> · aceleración máxima <b>${Math.min(amot,agrip).toFixed(1)} m/s²</b> (${amot<agrip?'la limita el motor':'la limita el agarre: si pedís más, patina'})<br>Tamaño con accesorios <b>${Math.round(L)} × ${Math.round(Wd)} mm</b>`+(L>250||Wd>250?' <span class="warn">· pasa los 250 mm del reglamento</span>':' · entra en 250 × 250 mm')}
+let saveT=0;
+function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem('wrolab-v1',JSON.stringify({P,ports,presetKey,fieldKey,seed,code:$('code').value,objsInit,startPose}))}catch{}},300)}
+function changed(){derived();resetAttempt();save()}
+// pestañas
+document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+b.dataset.t));if(b.dataset.t!=='code')setTimeout(()=>{resize()},0)};
+// ejemplos
+$('ex').innerHTML=Object.entries(EX).map(([k,e])=>`<option value="${k}">${e.name}</option>`).join('');
+const exNote=()=>{const e=EX[$('ex').value];$('exnote').textContent=e.field?`Usa el campo “${FIELDS[e.field].name}” y el robot “${PRESETS[e.preset].name}”: se cargan solos.`:'Mantiene el robot y el campo actuales.'};
+$('ex').onchange=exNote;
+$('exload').onclick=()=>loadExample($('ex').value);
+function loadExample(k){const e=EX[k];if(e.preset)loadPresetQuiet(e.preset);if(e.field&&e.field!==fieldKey)setField(e.field,true);$('code').value=e.code;resetAttempt();save();out('Ejemplo cargado: '+e.name)}
+function loadPresetQuiet(k){const pr=PRESETS[k];presetKey=k;P={...DEFAULT,...pr.P,motor:pr.motor||'spikeL'};ports=JSON.parse(JSON.stringify(pr.ports));setUI()}
+$('code').addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();const t=e.target,s=t.selectionStart;t.setRangeText('  ',s,t.selectionEnd,'end')}});
+$('code').addEventListener('input',save);
+$('runcode').onclick=()=>{resetAttempt();start()};
+$('clearout').onclick=()=>{$('out').innerHTML='';outN=0};
+// campo
+$('field').innerHTML=Object.entries(FIELDS).map(([k,f])=>`<option value="${k}">${f.name}</option>`).join('');
+$('field').onchange=e=>setField(e.target.value);
+function setField(k,quiet){fieldKey=k;$('field').value=k;objsInit=null;startPose=null;$('imgrow').style.display=k==='imagen'?'flex':'none';$('mission').textContent=FIELDS[k].desc;$('shuffle').disabled=k!=='reciclaje';paintField();if(!quiet){resetAttempt();save()}}
+$('img').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{userImg=im;paintField();resetAttempt()};im.src=URL.createObjectURL(f)};
+$('limit').onchange=()=>{};
+$('addobj').innerHTML=ZORDER.map(c=>`<button data-c="${c}"><span class="sw" style="background:${rgb(ZCOL[c])}"></span>Bloque ${NAME[c].toLowerCase()}</button>`).join('')+'<button data-c="barrier">Barrera</button>';
+$('addobj').onclick=e=>{const b=e.target.closest('button');if(!b)return;ensureInit();const c=b.dataset.c;objsInit.push(c==='barrier'?{kind:'barrier',x:MW/2,y:MH/2,a:0}:{kind:'block',color:c,x:MW/2,y:MH/2,a:0});resetAttempt();sel=objs.at(-1);save()};
+function ensureInit(){if(!objsInit)objsInit=FIELDS[fieldKey].objs(seed)}
+$('rotsel').onclick=()=>{if(sel&&sel!=='robot'){objsInit[sel.id].a+=Math.PI/12;const id=sel.id;resetAttempt();sel=objs[id];save()}};
+$('delsel').onclick=()=>{if(sel&&sel!=='robot'){objsInit.splice(sel.id,1);sel=null;resetAttempt();save()}};
+$('rotrob').onclick=()=>{const st=startPose||[...FIELDS[fieldKey].start];startPose=[st[0],st[1],st[2]-Math.PI/2];resetAttempt();save()};
+$('fieldreset').onclick=()=>{objsInit=null;startPose=null;resetAttempt();save()};
+$('shuffle').onclick=()=>{seed=Math.floor(Math.random()*1e9);objsInit=null;resetAttempt();save();showMsg('Objetos sorteados de nuevo')};
+// controles
+function syncRun(){$('run').textContent=running?'Pausar':'Iniciar';$('run').classList.toggle('pri',running);$('run').classList.toggle('red',!running)}
+function start(){if(ended)resetAttempt();if(!prog){hideMsg();if(!startProgram())return}running=true;syncRun()}
+$('run').onclick=()=>{if(running){running=false;syncRun()}else start()};
+$('reset').onclick=()=>{resetAttempt();hideMsg()};
+function resetAttempt(){GEN++;waits=[];prog=null;running=false;placeAll();syncRun();renderScore()}
+$('speed').onchange=e=>simSpeed=+e.target.value;
+$('fit').onclick=fit;
+$('edit').onclick=()=>{editMode=!editMode;$('edit').classList.toggle('on',editMode);cv.classList.toggle('edit',editMode);if(editMode){if(S.t>0)resetAttempt();$('hud').textContent='Arrastrá objetos o el robot · los cambios quedan como largada'}else{sel=null;$('hud').textContent='Arrastrá para mover · rueda para zoom'}};
+// mouse
+let drag=null;
+const wpt=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left-W/2)/cam.z+cam.x,cam.y-(e.clientY-r.top-H/2)/cam.z]};
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);const[x,y]=wpt(e);
+ if(editMode){const o=[...objs].reverse().find(o=>inPoly(objPoly(o),x,y));if(o){sel=o;drag={kind:'obj',o,dx:o.x-x,dy:o.y-y};return}
+  if(robotParts().some(A=>inPoly(A,x,y))){sel='robot';drag={kind:'robot',dx:S.x-x,dy:S.y-y};return}sel=null}
+ drag={kind:'pan',sx:e.clientX,sy:e.clientY,cx:cam.x,cy:cam.y}});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const[x,y]=wpt(e);
+ if(drag.kind==='pan'){cam.x=drag.cx-(e.clientX-drag.sx)/cam.z;cam.y=drag.cy+(e.clientY-drag.sy)/cam.z}
+ else if(drag.kind==='obj'){const o=drag.o;o.x=clamp(x+drag.dx,0,MW);o.y=clamp(y+drag.dy,0,MH)}
+ else{S.x=clamp(x+drag.dx,0,MW);S.y=clamp(y+drag.dy,0,MH)}});
+cv.addEventListener('pointerup',()=>{if(drag&&drag.kind==='obj'){ensureInit();const o=drag.o;objsInit[o.id]={...objsInit[o.id],x:o.x,y:o.y};o.x0=o.x;o.y0=o.y;save()}
+ if(drag&&drag.kind==='robot'){startPose=[S.x,S.y,S.th];save()}drag=null});
+cv.addEventListener('wheel',e=>{e.preventDefault();const[x,y]=wpt(e),f=Math.exp(-e.deltaY*.0015);cam.z=clamp(cam.z*f,.08,6);const[x2,y2]=wpt(e);cam.x+=x-x2;cam.y+=y-y2},{passive:false});
+addEventListener('resize',()=>{resize()});
+
+/* ---------- inicio ---------- */
+(function init(){
+ let st=null;try{st=JSON.parse(localStorage.getItem('wrolab-v1'))}catch{}
+ if(st){P={...DEFAULT,...st.P};ports=st.ports||ports;presetKey=st.presetKey||'comp';fieldKey=FIELDS[st.fieldKey]?st.fieldKey:'reciclaje';seed=st.seed||1;objsInit=st.objsInit||null;startPose=st.startPose||null;$('code').value=st.code||EX.mision.code}
+ else{loadPresetQuiet('comp');$('code').value=EX.mision.code;seed=Math.floor(Math.random()*1e9)}
+ $('ex').value='mision';exNote();
+ const oi=objsInit,sp=startPose;setField(fieldKey,true);objsInit=oi;startPose=sp;
+ setUI();placeAll();fit();renderAtts();loop();
+})();
+window.wro={get S(){return S},get P(){return P},get objs(){return objs},get ports(){return ports},get prog(){return prog},get attempts(){return attempts},
+ async runFor(sec){const n=Math.round(sec/DT);extStep=true;running=true;for(let i=0;i<n&&!ended;i++){let k=0;while(progBusy()&&k++<50)await macro();if(stepAll())await macro()}extStep=false;running=false;syncRun();return{t:+S.t.toFixed(3),score:scoreNow(ended),ended}},
+ start(){resetAttempt();hideMsg();return startProgram()},reset:resetAttempt,loadExample,loadPreset,setField,score:()=>scoreNow(ended),pause(){running=false;syncRun()},
+ log:()=>[...$('out').children].map(d=>d.textContent),setCode(c){$('code').value=c}};
+</script>
+<script src="/simuladores/xprit.js"></script>
+</body>
+</html>

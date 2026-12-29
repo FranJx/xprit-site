@@ -1,34 +1,34 @@
 [
   {
     "label": "Categoría",
-    "value": "Sumo Autónomo"
+    "value": "Minisumo Autónomo Pro"
+  },
+  {
+    "label": "Diseño",
+    "value": "Marcelo Benítez"
   },
   {
     "label": "Placa electrónica",
-    "value": "XT-RC"
-  },
-  {
-    "label": "Peso",
-    "value": "750g"
-  },
-  {
-    "label": "Dimensiones",
-    "value": "15cm x 15cm x 10cm"
-  },
-  {
-    "label": "Potencia de empuje",
-    "value": "45 kg fuerza"
+    "value": "JSumo Xmotion (Arduino Leonardo)"
   },
   {
     "label": "Sensores",
-    "value": "Infrarrojos, acelerómetro, sensores de contacto"
+    "value": "4 x JS40F, 2 x ML1"
   },
   {
-    "label": "Armadura",
-    "value": "Aluminio + HDPE"
+    "label": "Motores",
+    "value": "2 x JSumo 750 RPM a 6\u00a0V"
   },
   {
-    "label": "Logros",
-    "value": "Campeón Sumo RC Robotic People Fest 2020"
+    "label": "Ruedas",
+    "value": "JS2622, 26 mm de diámetro"
+  },
+  {
+    "label": "Velocidad máxima",
+    "value": "2,04 m/s (teórica)"
+  },
+  {
+    "label": "Batería",
+    "value": "LiPo 3S 350 mAh, 11,1\u00a0V"
   }
 ]

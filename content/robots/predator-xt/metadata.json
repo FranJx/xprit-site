@@ -1,14 +1,49 @@
 {
   "slug": "predator-xt",
   "name": "Predator XT",
-  "category": "Sumo Autónomo",
+  "category": "Minisumo Autónomo Pro",
   "year": 2022,
-  "description": "Robot sumo autónomo equipado con la placa XT-RC para máximo rendimiento en combate. Diseño agresivo y mecanismo de empuje de gran potencia.",
+  "description": "Minisumo autónomo diseñado por Marcelo Benítez, afinado durante más de siete generaciones de prototipos.",
   "mainImage": "/content/robots/predator-xt/predator-xt.png",
   "features": [
-    "Placa XT-RC de control avanzado",
-    "Motor de empuje de alta potencia",
-    "Detección de bordes en tiempo real",
-    "Algoritmo de combate inteligente"
-  ]
+    "Cuatro sensores de oponente: dos laterales y dos en diagonal",
+    "Dos sensores de línea para no salirse del dohyo",
+    "Busca despacio y ataca a máxima velocidad cuando detecta al rival",
+    "Arranque con cuenta regresiva de 5 segundos"
+  ],
+  "abierto": {
+    "repo": "https://github.com/FranJx/XpriT-Robots-OS/tree/main/Robots/Predator",
+    "licencia": "Atribución, compartir igual",
+    "archivos": [
+      "Piezas en STL",
+      "Código para Arduino",
+      "Lista de componentes"
+    ],
+    "componentes": [
+      [
+        "Placa Xmotion",
+        1
+      ],
+      [
+        "Motores JSumo 750 RPM",
+        2
+      ],
+      [
+        "Sensores de distancia JS40F",
+        4
+      ],
+      [
+        "Sensores de línea ML1",
+        2
+      ],
+      [
+        "Par de ruedas JS2622",
+        1
+      ],
+      [
+        "Batería LiPo 3S 350 mAh",
+        1
+      ]
+    ]
+  }
 }

@@ -1,7 +1,7 @@
 {
   "slug": "maromero",
   "name": "Maromero",
-  "category": "Minisumo Autonomo Pro",
+  "category": "Minisumo Autónomo Pro",
   "year": 2025,
   "description": "Robot de combate de la categoría Minisumo con innovadoras estrategias de ataque, evasión perimetral y sistema mecánico de banderas. Mantiene un registro competitivo invicto en torneos.",
   "mainImage": "/images/minisumo-open.webp",
@@ -12,9 +12,22 @@
     "Estructura modular compacta"
   ],
   "specs": [
-    { "label": "Categoría", "value": "Minisumo Autónomo (500g)" },
-    { "label": "Récord", "value": "Historial invicto en competencia" },
-    { "label": "Mecánica", "value": "Mecanismo de banderas desplegables" },
-    { "label": "Estado", "value": "Robot activo / desarrollo" }
-  ]
+    {
+      "label": "Categoría",
+      "value": "Minisumo Autónomo (500g)"
+    },
+    {
+      "label": "Récord",
+      "value": "Historial invicto en competencia"
+    },
+    {
+      "label": "Mecánica",
+      "value": "Mecanismo de banderas desplegables"
+    },
+    {
+      "label": "Estado",
+      "value": "Robot activo / desarrollo"
+    }
+  ],
+  "ancha": true
 }
