@@ -1,5 +1,16 @@
+// Demo del torneo de pesca (carpeta demos/CNE): corre como un servicio aparte y acá solo se le reenvían las visitas.
+// CNE_URL se lee al compilar. Si no está definida, el sitio funciona igual que siempre, sin la demo.
+const cne = (process.env.CNE_URL || '').replace(/\/+$/, '')
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  async rewrites() {
+    if (!cne) return []
+    return [
+      { source: '/demos/CNE', destination: `${cne}/demos/CNE` },
+      { source: '/demos/CNE/:path*', destination: `${cne}/demos/CNE/:path*` },
+    ]
+  },
 }
 module.exports = nextConfig
