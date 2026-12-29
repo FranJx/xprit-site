@@ -7,7 +7,7 @@ import { Encabezado, Sitio } from '../components/xprit/Sitio'
 
 const LUGARES = [
   { foto: '/fotos/equipo/espaldas-m.webp', lugar: '50% 18%', titulo: 'En la remera', texto: 'La usa todo el equipo en cada torneo.' },
-  { foto: '/fotos/speedy-bee/2.webp', lugar: '70% 50%', titulo: 'En los robots', texto: 'Van a la pista y salen en las fotos.' },
+  { foto: '/fotos/maria-xt/1.webp', lugar: '70% 50%', titulo: 'En los robots', texto: 'Van a la pista y salen en las fotos.' },
   { foto: '/fotos/equipo/copa-misiones.webp', lugar: '50% 50%', titulo: 'En el stand', texto: 'Junto a la bandera, los robots y los premios.' },
 ]
 const USOS = ['Fabricar robots de competencia', 'Insumos y herramientas', 'Viajes y torneos', 'Contenido educativo']
