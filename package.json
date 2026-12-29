@@ -7,7 +7,7 @@
     "build": "node scripts/build.js",
     "export": "next export",
     "migrate": "node scripts/migrate.js",
-    "start": "node scripts/migrate.js && next start",
+    "start": "node scripts/migrate.js && node scripts/start.js",
     "lint": "next lint"
   },
   "dependencies": {
@@ -45,6 +45,6 @@
     "typescript": "latest"
   },
   "engines": {
-    "node": ">=20.9.0"
+    "node": "22.x"
   }
 }

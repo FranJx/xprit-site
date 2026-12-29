@@ -23,25 +23,15 @@ Detrás de nginx o Caddy, con https: `BASE_URL` con el dominio, `TRUST_PROXY=1` 
 
 ### Dentro de otro sitio
 
-Si `BASE_URL` tiene una carpeta, por ejemplo `https://www.xprit-robotics.com/demos/CNE`, la web funciona entera bajo esa ruta. El sitio principal tiene que reenviar `/demos/CNE` y todo lo que cuelga de ahí, sin quitar el prefijo. La demo acepta `BASE_URL`, `DATA_DIR`, `HOST`, `PORT` y `TRUST_PROXY`.
+Si `BASE_URL` tiene una carpeta, por ejemplo `https://xprit-robotics.com/demos/CNE`, la web funciona entera bajo esa ruta. El sitio principal tiene que reenviar `/demos/CNE` y todo lo que cuelga de ahí, sin quitar el prefijo. La demo acepta `BASE_URL`, `DATA_DIR`, `HOST`, `PORT` y `TRUST_PROXY`.
 
 Fuera de `localhost`, la demo exige `DEMO_CLAVE` (12 caracteres o más), no permite registrarse, recuperar contraseña ni mandar mensajes, y pide a los buscadores que no la indexen.
 
 ### Publicar la muestra en Railway
 
-Es un segundo servicio dentro del mismo proyecto que xprit-site.
+Corre en el mismo servicio que xprit-site: la compila `scripts/build.js` y la levanta `scripts/start.js`. No hace falta configurar nada para verla.
 
-1. **New > GitHub Repo > xprit-site**. En Settings: nombre `cne`, Root Directory `/demos/CNE`, Watch Paths `/demos/CNE/**`. No hace falta dominio público ni volumen: los datos inventados se crean de nuevo en cada arranque.
-2. Variables del servicio `cne`:
-
-   ```
-   BASE_URL=https://www.xprit-robotics.com/demos/CNE
-   DEMO_CLAVE=(una clave propia, de 12 caracteres o más)
-   HOST=::
-   PORT=3000
-   TRUST_PROXY=1
-   ```
-3. En el servicio de xprit-site, agregar `CNE_URL=http://cne.railway.internal:3000` (el nombre exacto figura en Settings > Networking de `cne`) y volver a desplegarlo: la dirección se fija al compilar.
+Para poder ingresar con las cuentas de prueba, definir en ese servicio `DEMO_CLAVE`, de 12 caracteres o más. Los datos inventados se crean de nuevo en cada despliegue.
 
 ## Roles
 

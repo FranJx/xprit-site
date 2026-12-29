@@ -103,6 +103,14 @@ try {
   process.exit(1)
 }
 
+// 4. Dependencias de la demo del torneo. Si fallan, el sitio se publica igual, sin la demo.
+try {
+  console.log('📦 Installing CNE demo dependencies...')
+  execSync('npm ci --omit=dev --no-audit --no-fund', { cwd: path.join(process.cwd(), 'demos', 'CNE'), stdio: 'inherit' })
+} catch (err) {
+  console.warn('⚠️  CNE demo dependencies failed:', err.message)
+}
+
 console.log('\n✅ Build completed successfully!')
 console.log(`📍 XTH is available at /public/hub`)
 console.log(`🌐 Access at: /hub`)
